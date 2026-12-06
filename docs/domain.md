@@ -1,0 +1,250 @@
+# ImmoBoost – domain model
+
+ImmoBoost installs, maintains and removes advertising (billboards, stickers, …) at real-estate
+sites for several real-estate ("immo") companies. This document is the reference for the data
+model and the workflow rules. Items marked **Assumption** are still to be confirmed.
+
+## Principle: configuration is data
+
+Every type, status, urgency, label, allowed status change and setting is a row in the database,
+managed in the app (by `ADMIN` users). Nothing about them is assumed in the source code.
+
+The code implements a small, fixed set of **behaviours**, and each configurable row points to one:
+
+| Configurable (data) | Points to behaviour (code) |
+| --- | --- |
+| Job statuses | a **job phase**: `REQUESTED`, `PLANNED`, `IN_PROGRESS`, `WORK_DONE`, `ACCEPTED`, `INVOICED`, `CANCELLED` |
+| Job types | a **job effect**: `INSTALL`, `SERVICE`, `STICKER`, `REMOVE` |
+| Project statuses | a **project phase**: `OPEN`, `SIGNED`, `CLOSING`, `CLOSED` |
+| Advertisement states | an **advertisement phase**: `REQUESTED`, `ACTIVE`, `REMOVED`, `CANCELLED` |
+
+Several statuses may share a phase (e.g. *Finished* and *Validated* are both `WORK_DONE`). When
+the engine itself moves something (e.g. cancels a job because the project closes) it uses the
+status marked **default for that phase**, or the job type marked **default for that effect**.
+Codes and translated labels (nl/fr/en) are free to change.
+
+Purely configurable lists, with no behaviour: purposes, real-estate types, ground types,
+advertisement types (with their *sticker applicable* flag), item categories, urgencies (rank,
+deadline, surcharge), public holidays, and settings (time zone, working weekdays, VAT, invoice
+period, payment term).
+
+Still fixed in code: user roles (they carry permissions), UI languages, and technical states
+that are not business vocabulary (item kind material/tool, stock location kinds, day-plan and
+invoice states).
+
+New installations get default data from `src/db/seed/defaults.ts` (`npm run db:seed`). The seed
+only fills empty tables, so it never overwrites or restores anything changed in the app.
+
+## Actors (user roles)
+
+| Role | Belongs to | Can |
+| --- | --- | --- |
+| `IMMO_AGENT` | an immo company | create projects, add/remove advertisements, request repairs/changes, approve or reject finished work, mark project signed, request closing; sees only their own company's data |
+| `IMMO_ADMIN` | an immo company | as agent, plus manage the company's users and branding |
+| `PLANNER` | ImmoBoost | sees all jobs, plans installer days, validates finished work |
+| `INSTALLER` | ImmoBoost | sees own day plan and van load, executes jobs, uploads photos |
+| `ADMIN` | ImmoBoost | everything, including all configuration, catalog, prices, stock, invoicing |
+
+Every user has a locale: `nl`, `fr` or `en`.
+
+## Core entities
+
+```
+ImmoCompany ──< User (agents)
+     │
+     ├──< Project ──< Advertisement ──< Job ──< JobItem / JobPhoto / JobStatusHistory
+     │        (address, purpose,          (type, status, urgency, deadline,
+     │         real-estate type,           assigned installer)
+     │         urgency, status)
+     ├──< Item (company-branded materials: panels, stickers)
+     ├──< UrgencyOverride, PriceListEntry
+     └──< Invoice ──< InvoiceLine
+
+Item (catalog: materials + tools) ──< StockLevel >── StockLocation (warehouse | van | project site)
+InstallationMethod ──< MethodItem (bill of materials + tools), MethodGroundType, MethodRealEstateType
+Installer (User) ── Van (home base, capacity, stock location) ──< WorkSchedule, Absence
+DayPlan (installer, date) ──< RouteStop (start | job | warehouse | end) ──< RouteStopJob, RouteStopLoad
+```
+
+### Project
+A site where advertising is placed, defined by its **address** (geocoded to a point).
+Fields: immo company, responsible agent, purpose, real-estate type, urgency, status, reference.
+
+Default project statuses: *Open* (`OPEN`) → *Sold/rented* (`SIGNED`) → *Closing* (`CLOSING`) →
+*Closed* (`CLOSED`). `OPEN` → `CLOSING` is also allowed (e.g. mandate withdrawn).
+
+### Advertisement
+One piece of advertising on a project: type, branded product (catalog item), installation
+method, ground, size and mounting height, purpose (defaults to the project's) and urgency
+(defaults to the project's).
+
+Its **state** is the physical object: *Requested* (not on site yet) → *Installed* (`ACTIVE`) →
+*Removed*; or *Cancelled* if it never got installed. `hasSignedSticker` records the
+sold/rented sticker.
+
+What the immo company sees per advertisement is its state **plus the status of its open job**,
+e.g. "Repair – planned".
+
+### Installation method
+How an advertisement is mounted: the advertisement type it is for, the grounds and real-estate
+types it suits, maximum size, durations (install, remove, service), its bill of materials
+(concrete blocks, posts, screws, …) with which items come back on removal, and the tools it
+needs. ImmoBoost maintains the methods; the app suggests matching ones from ground, size, height
+and real-estate type, and the agent picks one.
+
+### Job
+A unit of work at a site, always linked to one advertisement. Default job types:
+
+| Type | Effect | Requestable by the customer |
+| --- | --- | --- |
+| Installation | `INSTALL` (default) | no – created when an advertisement is added |
+| Repair | `SERVICE` (default) | yes |
+| Change | `SERVICE` | yes |
+| Sold/rented sticker | `STICKER` (default) | no – created when the project is signed |
+| Removal | `REMOVE` (default) | no – created by a removal or close request |
+
+Default job statuses and who moves them:
+
+| Status | Phase | Meaning |
+| --- | --- | --- |
+| Requested | `REQUESTED` | waiting to be planned |
+| Planned | `PLANNED` | in an installer's day plan |
+| In progress | `IN_PROGRESS` | installer on site |
+| Finished | `WORK_DONE` | installer marked it done, with a photo |
+| Validated | `WORK_DONE` | ImmoBoost checked the photo |
+| Approved | `ACCEPTED` | the customer accepted the work; ready to invoice |
+| Rejected | `REQUESTED` | change required: back in the planner's list to be redone |
+| Closed (invoiced) | `INVOICED` | on an issued invoice |
+| Cancelled | `CANCELLED` | |
+
+```
+Requested ─► Planned ─► In progress ─► Finished ─► Validated ─► Approved ─► Closed
+   ▲  │         │  ▲         │            │           │
+   │  └─► Cancelled ◄┘       └─► Planned   └─► Rejected ◄┘
+   └──────────────────────────────────────────────┘ (Rejected ─► Planned)
+```
+
+Allowed changes are configured as **transitions** (from status, to status, allowed roles,
+photo required, comment required, and optionally *automatic after N working days*). The defaults:
+
+| From → to | Who | Requires |
+| --- | --- | --- |
+| Requested → Planned, Planned → Requested, Rejected → Planned | planner, admin | |
+| Requested/Planned/Rejected → Cancelled | planner, admin | comment |
+| Planned → In progress | installer, planner, admin | |
+| In progress → Planned (couldn't finish) | installer, planner, admin | comment |
+| In progress → Finished | installer, planner, admin | photo |
+| Finished → Validated | planner, admin | |
+| Finished → Rejected | planner, admin | comment |
+| Validated → Approved | immo agent/admin, admin; **automatically after 5 working days** without a reaction | |
+| Validated → Rejected | immo agent/admin, admin | comment |
+
+Approved → Closed happens when an invoice is issued, not by hand.
+
+An **automatic transition** is made by the app (checked every hour) once a job has been the
+configured number of working days in the from-status, counted with the working weekdays and
+public holidays. If several automatic transitions leave the same status, the shortest wait wins.
+
+Every status change is kept in the job's status history (who, when, comment, and whether it was
+automatic).
+
+A job may depend on another job (e.g. a sticker on a billboard whose installation isn't done
+yet); it can't be planned before, or earlier in the day than, its dependency.
+
+Each job lists the **materials to bring** (`OUT`) and the **materials to bring back** (`IN`),
+plus the **tools** needed, derived from the advertisement when the job is created (the planner
+can adjust them):
+
+| Job effect | Brings (OUT) | Brings back (IN) |
+| --- | --- | --- |
+| `INSTALL` | the product (panel…), the method's materials and tools | |
+| `SERVICE` | the method's tools | |
+| `STICKER` | the company's sold/rented sticker for the purpose, in the company's language if there is one | |
+| `REMOVE` | the method's tools | the product, and the method's materials marked *returned on removal* |
+
+The estimated duration is the job type's fixed duration if it has one, otherwise the method's
+install/remove/service time, otherwise the *default job duration* setting.
+
+Installers only see and change the jobs assigned to them.
+
+### Urgency → deadline and price
+
+Each urgency has a rank, a deadline in working days and a price surcharge; a company can have its
+own deadline and surcharge per urgency. Working days follow the *working weekdays* setting and
+the public holidays table, counted in the configured time zone. Defaults:
+
+| Urgency | Deadline (working days after request) | Surcharge |
+| --- | --- | --- |
+| Low | 10 | −10 % |
+| Normal (default) | 5 | 0 % |
+| High | 2 | +25 % |
+| Urgent | 1 | +50 % |
+
+## Workflow rules
+
+| Trigger | Effect |
+| --- | --- |
+| Advertisement added (project `OPEN`) | job of the default `INSTALL` type, urgency = advertisement urgency (default: project urgency) |
+| Customer request (repair, change, …) | job of the chosen customer-requestable type, on an `ACTIVE` advertisement that is not being removed; one open job per type per advertisement |
+| Removal of one advertisement | not-started work on it is cancelled; `ACTIVE` → `REMOVE` job (after any work in progress); `REQUESTED` with no install in progress → advertisement cancelled |
+| Project → `SIGNED` | `STICKER` job for every `ACTIVE` or `REQUESTED` advertisement whose type has *sticker applicable* and that has no sticker yet; for a `REQUESTED` one, the sticker job depends on the install job |
+| Project → `CLOSING` | removal (as above) of every advertisement; if nothing needs removing, the project goes straight to `CLOSED` |
+| Job `IN_PROGRESS` → `WORK_DONE` | apply the job type's effect: `INSTALL` → advertisement `ACTIVE`, materials van → site; `STICKER` → `hasSignedSticker`; `REMOVE` → advertisement `REMOVED`, returnable materials site → van |
+| Only open install of a `REQUESTED` advertisement cancelled | advertisement `CANCELLED` |
+| No advertisement left on site and no open work on a `CLOSING` project | project `CLOSED` |
+
+Review steps (*Validated*, *Approved*, *Rejected*) don't change the advertisement. Redoing
+rejected work applies the effect again, which changes nothing a second time.
+
+Cancelling a planned job removes it from the day plan; the planner is notified.
+
+## Stock
+
+Items are **materials** (consumed or placed on site) or **tools** (stay with the van), grouped in
+configurable categories. Materials are **generic** (concrete blocks, wood, screws) or **branded**
+(belong to one immo company: panels, stickers in its house style, purpose and language; one item
+per company/purpose/language is marked as the *sold/rented sticker*).
+
+Stock is kept per **location**: the warehouse, each van, and each project site (what is
+standing there now, so a removal knows what to bring back). Every change is a
+**stock movement** (from, to, item, quantity, job, reason), so levels can be audited.
+
+Each item has volume (litres) and weight (kg); each van has a maximum load volume and payload.
+
+Booking rules:
+
+- **Manual movements** (purchase into a warehouse, loading/unloading a van, write-off) can never
+  take more than a location holds. Installers may only move between a warehouse and their own van.
+- **Inventory count**: the planner enters the counted quantity; the difference is booked as a
+  movement from/to nowhere with reason *Inventory count*.
+- **Job execution** (`IN_PROGRESS` → `WORK_DONE`), booked once per job, materials only (tools stay
+  in the van): `INSTALL` moves the `OUT` materials van → site; other effects consume them
+  (van → nowhere); the `IN` materials go site → van. These bookings may make a van go negative
+  (the installer brought something that was never booked); a count corrects it. If the installer
+  has no van, nothing is booked and a warning is logged.
+- The planner can change a job's materials while it is not started yet.
+
+## Planning
+
+Input: open jobs (location, deadline, duration, dependencies, materials), installers (home
+base, working schedule, absences), vans (capacity, current stock), the warehouse.
+
+Output: for each installer and day, a **day plan**: ordered stops (jobs, warehouse visits for
+loading/unloading), expected arrival times, and the **start-of-day load list**.
+
+Hard constraints: working hours, van volume/payload never exceeded at any point in the day,
+job dependencies. Soft constraints (minimised): missed deadlines (weighted by urgency rank),
+then driving time. Travel times come from a self-hosted OSRM server (OpenStreetMap data).
+
+Jobs at the same project on the same day are grouped into one stop.
+
+## Invoicing
+
+Prices per immo company: per job type × advertisement type (with ImmoBoost defaults for
+companies without their own price), plus the urgency surcharge, plus billable materials.
+One invoice per immo company per invoice period (setting; default monthly) collects all jobs in
+the `ACCEPTED` phase; issuing it moves them to the default `INVOICED` status. Amounts are stored
+in euro cents; the VAT rate and payment term are settings (default 21 %, 30 days).
+
+Work the customer doesn't react to is approved automatically after 5 working days (see
+*Job*), so it doesn't hold up invoicing.

@@ -1,0 +1,181 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { InjectDrizzle } from '@nestjs/drizzle';
+import { and, arrayContains, asc, eq, inArray, lte, sql, type SQL } from 'drizzle-orm';
+import { isImmoUser, type Actor } from '../auth/actor.js';
+import { withLatLng } from '../common/geo.js';
+import type { Database } from '../db/database.js';
+import {
+  advertisements,
+  items,
+  jobItems,
+  jobPhotos,
+  jobs,
+  jobStatuses,
+  jobStatusHistory,
+  jobStatusTransitions,
+  jobTypes,
+  projects,
+  urgencies,
+} from '../db/schema.js';
+import { WorkflowError } from '../workflow/workflow-error.js';
+import type { JobItemsInput, ListJobs } from './jobs.schemas.js';
+
+const jobColumns = {
+  id: jobs.id,
+  projectId: jobs.projectId,
+  advertisementId: jobs.advertisementId,
+  typeId: jobs.typeId,
+  effect: jobTypes.effect,
+  statusId: jobs.statusId,
+  phase: jobStatuses.phase,
+  statusChangedAt: jobs.statusChangedAt,
+  urgencyId: jobs.urgencyId,
+  urgencyRank: urgencies.rank,
+  deadline: jobs.deadline,
+  dependsOnJobId: jobs.dependsOnJobId,
+  estimatedMinutes: jobs.estimatedMinutes,
+  description: jobs.description,
+  assignedInstallerId: jobs.assignedInstallerId,
+  plannedDate: jobs.plannedDate,
+  advertisementTypeId: advertisements.typeId,
+  immoCompanyId: projects.immoCompanyId,
+  address: {
+    street: projects.street,
+    houseNumber: projects.houseNumber,
+    box: projects.box,
+    postalCode: projects.postalCode,
+    city: projects.city,
+    country: projects.country,
+  },
+  location: projects.location,
+  createdAt: jobs.createdAt,
+};
+
+const present = withLatLng;
+
+/** Reading jobs: the planner's list, a job's details, and what its next status can be. */
+@Injectable()
+export class JobsService {
+  constructor(@InjectDrizzle() private readonly db: Database) {}
+
+  /** By deadline, most urgent first on the same day. */
+  async list(actor: Actor, f: ListJobs) {
+    const after = f.cursor ? decodeCursor(f.cursor) : undefined;
+    const rows = await this.base()
+      .where(
+        and(
+          this.scope(actor),
+          inArray(jobStatuses.phase, f.phases ?? ['REQUESTED', 'PLANNED', 'IN_PROGRESS']),
+          f.statusId ? eq(jobs.statusId, f.statusId) : undefined,
+          f.projectId ? eq(jobs.projectId, f.projectId) : undefined,
+          f.assignedInstallerId ? eq(jobs.assignedInstallerId, f.assignedInstallerId) : undefined,
+          f.deadlineTo ? lte(jobs.deadline, f.deadlineTo) : undefined,
+          after ? sql`(${jobs.deadline}, ${jobs.id}) > (${after.deadline}::date, ${after.id}::uuid)` : undefined,
+        ),
+      )
+      .orderBy(asc(jobs.deadline), asc(jobs.id))
+      .limit(f.limit + 1);
+    const page = rows.slice(0, f.limit);
+    const last = page[page.length - 1];
+    return {
+      items: page.map(present),
+      nextCursor: rows.length > f.limit ? Buffer.from(`${last.deadline}|${last.id}`).toString('base64url') : null,
+    };
+  }
+
+  /** The job with its materials, photos and status history. */
+  async get(actor: Actor, id: string) {
+    const [job] = await this.base().where(and(eq(jobs.id, id), this.scope(actor)));
+    if (!job) throw new NotFoundException('Job not found');
+    const [lines, photos, history] = await Promise.all([
+      this.db
+        .select({
+          itemId: jobItems.itemId,
+          sku: items.sku,
+          name: items.name,
+          kind: items.kind,
+          unit: items.unit,
+          direction: jobItems.direction,
+          quantity: jobItems.quantity,
+        })
+        .from(jobItems)
+        .innerJoin(items, eq(items.id, jobItems.itemId))
+        .where(eq(jobItems.jobId, id)),
+      this.db
+        .select({ id: jobPhotos.id, contentType: jobPhotos.contentType, takenAt: jobPhotos.takenAt, createdAt: jobPhotos.createdAt })
+        .from(jobPhotos)
+        .where(eq(jobPhotos.jobId, id)),
+      this.db
+        .select()
+        .from(jobStatusHistory)
+        .where(eq(jobStatusHistory.jobId, id))
+        .orderBy(asc(jobStatusHistory.createdAt)),
+    ]);
+    return { ...present(job), items: lines, photos, history };
+  }
+
+  /** The statuses this user may move the job to now, with what each requires. */
+  async nextStatuses(actor: Actor, id: string) {
+    const job = await this.get(actor, id);
+    return this.db
+      .select({
+        toStatusId: jobStatusTransitions.toStatusId,
+        requiresPhoto: jobStatusTransitions.requiresPhoto,
+        requiresComment: jobStatusTransitions.requiresComment,
+      })
+      .from(jobStatusTransitions)
+      .innerJoin(jobStatuses, eq(jobStatuses.id, jobStatusTransitions.toStatusId))
+      .where(
+        and(
+          eq(jobStatusTransitions.fromStatusId, job.statusId),
+          arrayContains(jobStatusTransitions.allowedRoles, [actor.role]),
+          eq(jobStatuses.active, true),
+        ),
+      )
+      .orderBy(asc(jobStatuses.sortOrder));
+  }
+
+  /** Replaces what a job brings and brings back; only before the installer starts. */
+  async replaceItems(actor: Actor, id: string, lines: JobItemsInput) {
+    await this.db.transaction(async (tx) => {
+      const [job] = await tx
+        .select({ phase: jobStatuses.phase })
+        .from(jobs)
+        .innerJoin(jobStatuses, eq(jobStatuses.id, jobs.statusId))
+        .where(eq(jobs.id, id))
+        .for('update', { of: jobs });
+      if (!job) throw new NotFoundException('Job not found');
+      if (job.phase !== 'REQUESTED' && job.phase !== 'PLANNED') {
+        throw new WorkflowError('Materials can only change before the work starts');
+      }
+      await tx.delete(jobItems).where(eq(jobItems.jobId, id));
+      if (lines.length) await tx.insert(jobItems).values(lines.map((l) => ({ ...l, jobId: id })));
+    });
+    return this.get(actor, id);
+  }
+
+  private base() {
+    return this.db
+      .select(jobColumns)
+      .from(jobs)
+      .innerJoin(jobTypes, eq(jobTypes.id, jobs.typeId))
+      .innerJoin(jobStatuses, eq(jobStatuses.id, jobs.statusId))
+      .innerJoin(urgencies, eq(urgencies.id, jobs.urgencyId))
+      .innerJoin(advertisements, eq(advertisements.id, jobs.advertisementId))
+      .innerJoin(projects, eq(projects.id, jobs.projectId))
+      .$dynamic();
+  }
+
+  /** Immo users: their company's jobs. Installers: the jobs assigned to them. */
+  private scope(actor: Actor): SQL | undefined {
+    if (isImmoUser(actor)) return eq(projects.immoCompanyId, actor.immoCompanyId);
+    if (actor.role === 'INSTALLER') return eq(jobs.assignedInstallerId, actor.id);
+    return undefined;
+  }
+}
+
+function decodeCursor(cursor: string): { deadline: string; id: string } {
+  const [deadline, id] = Buffer.from(cursor, 'base64url').toString().split('|');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(deadline ?? '') || !id) throw new BadRequestException('Invalid cursor');
+  return { deadline, id };
+}

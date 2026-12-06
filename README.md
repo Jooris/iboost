@@ -1,0 +1,76 @@
+# ImmoBoost
+
+Web application for ImmoBoost: placing, maintaining and removing advertising (billboards,
+stickers, …) at real-estate sites for several immo companies, with planning for the installers.
+
+- Domain model and workflow rules: [docs/domain.md](docs/domain.md)
+- Backend: NestJS 12 (ESM), PostgreSQL + PostGIS, Drizzle ORM
+
+## Getting started
+
+Requirements: Node.js (via nvm, LTS), Docker.
+
+```bash
+npm install
+cp .env.example .env
+npm run db:up          # PostgreSQL + PostGIS in Docker
+npm run db:migrate     # create the tables
+npm run db:seed        # default lists, statuses, urgencies, settings (only into empty tables)
+npm run admin:create -- --email you@immoboost.be --first-name Jan --last-name Peeters
+npm run start:dev      # http://localhost:3000/api
+```
+
+`admin:create` makes the first ImmoBoost admin. After that, admins invite everyone else.
+
+Email goes through SMTP when `SMTP_URL` is set; for now that is a Gmail account with an app
+password (see `.env.example`). Without it, mails are written to the server log, invitation
+links included; the app refuses to start that way with `NODE_ENV=production`. A personal Gmail
+account sends at most about 500 mails a day.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run start:dev` | API with reload |
+| `npm test` | unit and database tests (PGlite with PostGIS, in memory) |
+| `npm run test:e2e` | HTTP tests of the whole app (PGlite) |
+| `npm run lint` | oxlint |
+| `npm run db:generate -- --name=<change>` | migration after a schema change in `src/db/schema.ts` (read the SQL before committing) |
+| `npm run db:migrate` | apply migrations (run as a release step) |
+| `npm run db:studio` | browse the database |
+
+## API
+
+Everything is under `/api`. Sign-in sets an HttpOnly session cookie; every route needs it unless
+marked public. Errors: 400 invalid input, 401 not signed in, 403 role not allowed, 404 not found
+(also for another company's data), 409 refused by the workflow or a conflict.
+
+| Route | Who | |
+| --- | --- | --- |
+| `POST /auth/sign-in`, `POST /auth/sign-out`, `GET /auth/me` | public / signed in | session |
+| `POST /auth/password/forgot`, `POST /auth/password/set` | public | reset and invitation links |
+| `GET /config` | signed in | all lists, status transitions, holidays, settings |
+| `/config/lists/:list` (GET, POST, PATCH `/:id`, DELETE `/:id`) | admin | purposes, real-estate-types, ground-types, item-categories, advertisement-types, urgencies, job-types, job-statuses, project-statuses, advertisement-states |
+| `/config/job-status-transitions`, `/config/public-holidays/:date`, `/config/settings/:key` | admin | |
+| `/immo-companies` | admin; immo admin (own branding) | |
+| `/users`, `POST /users/:id/invite` | admin; immo admin (own company) | creating a user emails an invitation |
+| `GET /projects?state=open\|closed\|all&q=&statusId=&cursor=` | immo users (own), office | paged, newest first |
+| `POST /projects`, `PATCH /projects/:id`, `GET /projects/:id` | immo users, admin | detail includes advertisements and jobs |
+| `POST /projects/:id/advertisements` | immo users, admin | adds an advertisement and requests its installation |
+| `POST /advertisements/:id/requests` | immo users, admin | repair, change… (customer-requestable job types) |
+| `POST /advertisements/:id/removal` | immo users, admin | |
+| `POST /projects/:id/sign`, `POST /projects/:id/close` | immo users, admin | sold/rented (stickers); remove all and close |
+| `GET /jobs?phases=&assignedInstallerId=&deadlineTo=` | all (scoped) | by deadline |
+| `GET /jobs/:id`, `GET /jobs/:id/next-statuses`, `POST /jobs/:id/status` | all (scoped) | allowed changes are configured per role |
+| `PUT /jobs/:id/items` | planner, admin | replace the materials/tools of a job not started yet |
+| `GET /items`, `GET /items/:id` | signed in | immo users see active generic materials and their own company's |
+| `POST /items`, `PATCH /items/:id` | admin | catalog (materials and tools) |
+| `GET /installation-methods/suggest?advertisementTypeId=&groundTypeId=&realEstateTypeId=&widthCm=&heightCm=` | signed in | methods that fit, quickest first |
+| `/installation-methods` (GET, POST, GET/PATCH `/:id`) | read: signed in; write: admin | with grounds, real-estate types and bill of materials |
+| `/warehouses`, `/vans` (GET, POST, PATCH `/:id`) | read: office, installers; write: admin | each gets a stock location |
+| `GET /stock/locations`, `GET /stock/levels`, `GET /stock/movements` | office, installers | |
+| `POST /stock/movements` | office, installers | installers only between a warehouse and their own van |
+| `POST /stock/counts` | planner, admin | books the difference with a counted quantity |
+
+Not built yet: planning and route optimisation, photo upload,
+invoicing, geocoding of addresses, and the web app.

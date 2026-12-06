@@ -1,0 +1,168 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "4237052a-d1d8-4165-8e05-d58162461b44",
+  "prevIds": [
+    "29e26dcb-f24a-4c6e-9812-6a41995f1b7b"
+  ],
+  "footprints": [
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "job_status_transitions"
+      ],
+      "writes": [
+        "s|fk|public.job_status_transitions.job_status_transitions_from_status_id_job_statuses_id_fkey",
+        "n|fk|public.job_status_transitions.job_status_transitions_from_status_id_job_statuses_id_fkey",
+        "e|fk|public.job_status_transitions.job_status_transitions_from_status_id_job_statuses_id_fkey",
+        "n|con|public.job_status_transitions.job_status_transitions_from_status_id_job_statuses_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.job_status_transitions",
+        "n|sch|public",
+        "n|tbl|public.job_statuses",
+        "n|sch|public",
+        "n|col|public.job_status_transitions.from_status_id",
+        "n|col|public.job_statuses.id",
+        "e|uniqueness|public.job_statuses.id"
+      ],
+      "sqlHash": "3eb3eaaa9edf273f"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "job_status_transitions"
+      ],
+      "writes": [
+        "s|fk|public.job_status_transitions.job_status_transitions_to_status_id_job_statuses_id_fkey",
+        "n|fk|public.job_status_transitions.job_status_transitions_to_status_id_job_statuses_id_fkey",
+        "e|fk|public.job_status_transitions.job_status_transitions_to_status_id_job_statuses_id_fkey",
+        "n|con|public.job_status_transitions.job_status_transitions_to_status_id_job_statuses_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.job_status_transitions",
+        "n|sch|public",
+        "n|tbl|public.job_statuses",
+        "n|sch|public",
+        "n|col|public.job_status_transitions.to_status_id",
+        "n|col|public.job_statuses.id",
+        "e|uniqueness|public.job_statuses.id"
+      ],
+      "sqlHash": "0a8c76cb37c70249"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "method_ground_types"
+      ],
+      "writes": [
+        "s|fk|public.method_ground_types.method_ground_types_ground_type_id_ground_types_id_fkey",
+        "n|fk|public.method_ground_types.method_ground_types_ground_type_id_ground_types_id_fkey",
+        "e|fk|public.method_ground_types.method_ground_types_ground_type_id_ground_types_id_fkey",
+        "n|con|public.method_ground_types.method_ground_types_ground_type_id_ground_types_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.method_ground_types",
+        "n|sch|public",
+        "n|tbl|public.ground_types",
+        "n|sch|public",
+        "n|col|public.method_ground_types.ground_type_id",
+        "n|col|public.ground_types.id",
+        "e|uniqueness|public.ground_types.id"
+      ],
+      "sqlHash": "40df11a4071ee1e1"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "method_real_estate_types"
+      ],
+      "writes": [
+        "s|fk|public.method_real_estate_types.method_real_estate_types_zQqU0xnwe1TK_fkey",
+        "n|fk|public.method_real_estate_types.method_real_estate_types_zQqU0xnwe1TK_fkey",
+        "e|fk|public.method_real_estate_types.method_real_estate_types_zQqU0xnwe1TK_fkey",
+        "n|con|public.method_real_estate_types.method_real_estate_types_zQqU0xnwe1TK_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.method_real_estate_types",
+        "n|sch|public",
+        "n|tbl|public.real_estate_types",
+        "n|sch|public",
+        "n|col|public.method_real_estate_types.real_estate_type_id",
+        "n|col|public.real_estate_types.id",
+        "e|uniqueness|public.real_estate_types.id"
+      ],
+      "sqlHash": "19b0ff0719104fc3"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "urgency_overrides"
+      ],
+      "writes": [
+        "s|fk|public.urgency_overrides.urgency_overrides_urgency_id_urgencies_id_fkey",
+        "n|fk|public.urgency_overrides.urgency_overrides_urgency_id_urgencies_id_fkey",
+        "e|fk|public.urgency_overrides.urgency_overrides_urgency_id_urgencies_id_fkey",
+        "n|con|public.urgency_overrides.urgency_overrides_urgency_id_urgencies_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.urgency_overrides",
+        "n|sch|public",
+        "n|tbl|public.urgencies",
+        "n|sch|public",
+        "n|col|public.urgency_overrides.urgency_id",
+        "n|col|public.urgencies.id",
+        "e|uniqueness|public.urgencies.id"
+      ],
+      "sqlHash": "67f9a60d1afac331"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"job_status_transitions\",\"job_status_transitions_from_status_id_job_statuses_id_fkey\"]",
+      "set": {
+        "onDelete": "NO ACTION"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"job_status_transitions\",\"job_status_transitions_to_status_id_job_statuses_id_fkey\"]",
+      "set": {
+        "onDelete": "NO ACTION"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"method_ground_types\",\"method_ground_types_ground_type_id_ground_types_id_fkey\"]",
+      "set": {
+        "onDelete": "NO ACTION"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"method_real_estate_types\",\"method_real_estate_types_zQqU0xnwe1TK_fkey\"]",
+      "set": {
+        "onDelete": "NO ACTION"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"urgency_overrides\",\"urgency_overrides_urgency_id_urgencies_id_fkey\"]",
+      "set": {
+        "onDelete": "NO ACTION"
+      }
+    }
+  ]
+}

@@ -1,0 +1,131 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectDrizzle } from '@nestjs/drizzle';
+import { and, eq } from 'drizzle-orm';
+import type { Actor } from '../auth/actor.js';
+import type { Database, Tx } from '../db/database.js';
+import {
+  jobPhotos,
+  jobs,
+  jobStatuses,
+  jobStatusHistory,
+  jobStatusTransitions,
+  jobTypes,
+  projects,
+} from '../db/schema.js';
+import { planJobPhaseChange } from '../workflow/project-workflow.js';
+import { checkTransition } from '../workflow/transitions.js';
+import { WorkflowError } from '../workflow/workflow-error.js';
+import { StockService } from '../stock/stock.service.js';
+import { loadProjectState } from './project-state.js';
+import { WorkflowApplier } from './workflow-applier.js';
+
+export interface StatusChange {
+  jobId: string;
+  toStatusId: string;
+  comment?: string;
+  /** Refuse the change if the job is no longer in this status (someone else was quicker). */
+  expectedFromStatusId?: string;
+}
+
+export interface StatusChangeResult {
+  jobId: string;
+  fromStatusId: string;
+  toStatusId: string;
+}
+
+/** Moves jobs between statuses and applies the consequences to the advertisement and project. */
+@Injectable()
+export class JobStatusService {
+  constructor(
+    @InjectDrizzle() private readonly db: Database,
+    private readonly workflow: WorkflowApplier,
+    private readonly stock: StockService,
+  ) {}
+
+  /** A person changes a job's status: checked against the configured transitions and their role. */
+  changeStatus(actor: Actor, change: StatusChange): Promise<StatusChangeResult> {
+    return this.db.transaction((tx) => this.apply(tx, change, actor));
+  }
+
+  /** The engine changes a job's status by itself (automatic transition): no role check. */
+  changeStatusAutomatically(change: StatusChange): Promise<StatusChangeResult> {
+    return this.db.transaction((tx) => this.apply(tx, change, null));
+  }
+
+  private async apply(tx: Tx, change: StatusChange, actor: Actor | null): Promise<StatusChangeResult> {
+    // Lock the job, then its project: changes on one project are serialised, so two jobs
+    // finishing at once can't both miss that they were the last ones.
+    const [job] = await tx
+      .select({
+        id: jobs.id,
+        statusId: jobs.statusId,
+        projectId: jobs.projectId,
+        advertisementId: jobs.advertisementId,
+        jobTypeId: jobs.typeId,
+        effect: jobTypes.effect,
+        phase: jobStatuses.phase,
+        immoCompanyId: projects.immoCompanyId,
+        assignedInstallerId: jobs.assignedInstallerId,
+      })
+      .from(jobs)
+      .innerJoin(jobTypes, eq(jobTypes.id, jobs.typeId))
+      .innerJoin(jobStatuses, eq(jobStatuses.id, jobs.statusId))
+      .innerJoin(projects, eq(projects.id, jobs.projectId))
+      .where(eq(jobs.id, change.jobId))
+      .for('update', { of: jobs });
+    const hidden =
+      (actor?.immoCompanyId && actor.immoCompanyId !== job?.immoCompanyId) ||
+      (actor?.role === 'INSTALLER' && job?.assignedInstallerId !== actor.id);
+    if (!job || hidden) {
+      throw new NotFoundException('Job not found');
+    }
+    if (change.expectedFromStatusId && change.expectedFromStatusId !== job.statusId) {
+      throw new WorkflowError('The job status has changed meanwhile; reload and try again');
+    }
+
+    const [to] = await tx
+      .select({ id: jobStatuses.id, phase: jobStatuses.phase })
+      .from(jobStatuses)
+      .where(and(eq(jobStatuses.id, change.toStatusId), eq(jobStatuses.active, true)));
+    if (!to) throw new WorkflowError('Unknown status');
+
+    if (actor) {
+      const transitions = await tx
+        .select()
+        .from(jobStatusTransitions)
+        .where(eq(jobStatusTransitions.fromStatusId, job.statusId));
+      const photos = await tx.$count(jobPhotos, eq(jobPhotos.jobId, job.id));
+      checkTransition(transitions, {
+        fromStatusId: job.statusId,
+        toStatusId: to.id,
+        role: actor.role,
+        hasPhoto: photos > 0,
+        comment: change.comment,
+      });
+    }
+
+    const state = await loadProjectState(tx, job.projectId);
+    if (!state) throw new NotFoundException('Job not found');
+    const { project, ads, jobs: projectJobs } = state;
+
+    const plan = planJobPhaseChange(project, job, to.phase, ads, projectJobs);
+
+    const now = new Date();
+    await tx.update(jobs).set({ statusId: to.id, statusChangedAt: now }).where(eq(jobs.id, job.id));
+    await tx.insert(jobStatusHistory).values({
+      jobId: job.id,
+      fromStatusId: job.statusId,
+      toStatusId: to.id,
+      changedById: actor?.id ?? null,
+      automatic: actor === null,
+      comment: change.comment?.trim() || null,
+    });
+    await this.workflow.apply(tx, project.id, plan, actor, now);
+    // The work was carried out on site: book its materials.
+    if (job.phase === 'IN_PROGRESS' && to.phase === 'WORK_DONE') {
+      await this.stock.recordJobExecution(tx, job.id, actor?.id ?? null);
+    }
+
+    return { jobId: job.id, fromStatusId: job.statusId, toStatusId: to.id };
+  }
+}

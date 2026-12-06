@@ -1,0 +1,187 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "33f6e7b1-c7a9-4eb2-9d80-202756dcd841",
+  "prevIds": [
+    "767cb95b-8152-4613-8e98-38a8155ae485"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "job_status_history",
+        "automatic"
+      ],
+      "writes": [
+        "s|col|public.job_status_history.automatic",
+        "n|col|public.job_status_history.automatic",
+        "e|col|public.job_status_history.automatic"
+      ],
+      "reads": [
+        "n|tbl|public.job_status_history",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "job_status_transitions",
+        "auto_after_working_days"
+      ],
+      "writes": [
+        "s|col|public.job_status_transitions.auto_after_working_days",
+        "n|col|public.job_status_transitions.auto_after_working_days",
+        "e|col|public.job_status_transitions.auto_after_working_days"
+      ],
+      "reads": [
+        "n|tbl|public.job_status_transitions",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "jobs",
+        "status_changed_at"
+      ],
+      "writes": [
+        "s|col|public.jobs.status_changed_at",
+        "n|col|public.jobs.status_changed_at",
+        "e|col|public.jobs.status_changed_at"
+      ],
+      "reads": [
+        "n|tbl|public.jobs",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "job_status_transitions",
+        "job_status_transitions_auto_idx"
+      ],
+      "writes": [
+        "s|idx|public.job_status_transitions_auto_idx",
+        "n|idx|public.job_status_transitions_auto_idx",
+        "e|idx|public.job_status_transitions_auto_idx",
+        "n|rel|public.job_status_transitions_auto_idx"
+      ],
+      "reads": [
+        "n|tbl|public.job_status_transitions",
+        "n|sch|public",
+        "n|col|public.job_status_transitions.from_status_id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "job_status_transitions"
+      ],
+      "writes": [
+        "s|ck|public.job_status_transitions.job_status_transitions_auto",
+        "n|ck|public.job_status_transitions.job_status_transitions_auto",
+        "e|ck|public.job_status_transitions.job_status_transitions_auto",
+        "n|con|public.job_status_transitions.job_status_transitions_auto"
+      ],
+      "reads": [
+        "n|tbl|public.job_status_transitions",
+        "n|sch|public",
+        "n|col|public.job_status_transitions.auto_after_working_days"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "job_status_history",
+        "name": "automatic",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "job_status_transitions",
+        "name": "auto_after_working_days",
+        "type": "smallint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "jobs",
+        "name": "status_changed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "job_status_transitions",
+        "name": "job_status_transitions_auto_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "from_status_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"auto_after_working_days\" is not null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "job_status_transitions",
+        "name": "job_status_transitions_auto",
+        "value": "\"auto_after_working_days\" is null or \"auto_after_working_days\" >= 0",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

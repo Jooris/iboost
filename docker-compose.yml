@@ -1,0 +1,19 @@
+# Local development services. Start with: docker compose up -d
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    environment:
+      POSTGRES_USER: immoboost
+      POSTGRES_PASSWORD: immoboost
+      POSTGRES_DB: immoboost
+    ports:
+      - '5432:5432'
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U immoboost']
+      interval: 5s
+      retries: 10
+
+volumes:
+  db-data:

@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "119c8a2f-8094-4401-8b3d-838c2d67dc76",
+  "prevIds": [
+    "4237052a-d1d8-4165-8e05-d58162461b44"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "warehouses",
+        "active"
+      ],
+      "writes": [
+        "s|col|public.warehouses.active",
+        "n|col|public.warehouses.active",
+        "e|col|public.warehouses.active"
+      ],
+      "reads": [
+        "n|tbl|public.warehouses",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "warehouses",
+        "updated_at"
+      ],
+      "writes": [
+        "s|col|public.warehouses.updated_at",
+        "n|col|public.warehouses.updated_at",
+        "e|col|public.warehouses.updated_at"
+      ],
+      "reads": [
+        "n|tbl|public.warehouses",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "warehouses",
+        "name": "active",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "warehouses",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
