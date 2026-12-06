@@ -35,7 +35,32 @@ password (see `.env.example`). Without it, mails are written to the server log, 
 links included; the app refuses to start that way with `NODE_ENV=production`. A personal Gmail
 account sends at most about 500 mails a day.
 
-## Commands
+## Web app
+
+`web/` is the React app (Vite, PWA), for immo companies, ImmoBoost's office and the installers
+on their phones. In development it runs on http://localhost:5173 and passes `/api` on to the API
+on port 3000, so both share one origin and the session cookie:
+
+```bash
+cd web && npm install && cd ..
+npm run start:dev      # API
+npm run web:dev        # web app
+```
+
+In production, serve `web/dist` (`npm --prefix web run build`) and the API under one origin, with
+`/api` routed to the API, and set `APP_URL` to that origin (used in email links and as the trusted
+origin for sign-in). Maps use OpenStreetMap tiles.
+
+| Who | Screens |
+| --- | --- |
+| Immo agents / admins | projects (search, new with a pin on the map), project detail: advertising, requests, removal, sold/rented, closing; job review with photos (approve / reject) |
+| Planner, admin | planning board (plan a period, review drafts on the map, publish), jobs by deadline, any job |
+| Installer | my day (stops, loading list, navigation links), job: start, take photos, finish |
+
+Not in the web app yet: administration screens (users, companies, configuration lists, catalog,
+fleet, stock, schedules); the API has them.
+
+
 
 | Command | What it does |
 | --- | --- |
@@ -43,6 +68,8 @@ account sends at most about 500 mails a day.
 | `npm test` | unit and database tests (PGlite with PostGIS, in memory) |
 | `npm run test:e2e` | HTTP tests of the whole app (PGlite) |
 | `npm run lint` | oxlint |
+| `npm run web:dev` | web app with reload (http://localhost:5173) |
+| `npm --prefix web test` | web app component tests |
 | `npm run db:generate -- --name=<change>` | migration after a schema change in `src/db/schema.ts` (read the SQL before committing) |
 | `npm run db:migrate` | apply migrations (run as a release step) |
 | `npm run db:studio` | browse the database |

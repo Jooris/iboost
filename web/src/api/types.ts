@@ -1,0 +1,192 @@
+export type Locale = 'nl' | 'fr' | 'en';
+export type Role = 'IMMO_AGENT' | 'IMMO_ADMIN' | 'PLANNER' | 'INSTALLER' | 'ADMIN';
+export type Labels = Record<Locale, string>;
+export type LatLng = { lat: number; lng: number };
+export type JobPhase = 'REQUESTED' | 'PLANNED' | 'IN_PROGRESS' | 'WORK_DONE' | 'ACCEPTED' | 'INVOICED' | 'CANCELLED';
+
+export interface User {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: Role;
+  locale: Locale;
+  immoCompanyId: string | null;
+}
+
+/** A row of a configurable list (types, statuses, urgencies, …). */
+export interface ConfigRow {
+  id: string;
+  code: string;
+  label: Labels;
+  sortOrder: number;
+  active: boolean;
+  phase?: string;
+  effect?: string;
+  color?: string | null;
+  rank?: number;
+  isDefault?: boolean;
+  customerRequestable?: boolean;
+  stickerApplicable?: boolean;
+}
+
+export type ListName =
+  | 'purposes'
+  | 'real-estate-types'
+  | 'ground-types'
+  | 'item-categories'
+  | 'advertisement-types'
+  | 'urgencies'
+  | 'job-types'
+  | 'job-statuses'
+  | 'project-statuses'
+  | 'advertisement-states';
+
+export interface Config {
+  lists: Record<ListName, ConfigRow[]>;
+  settings: Record<string, unknown>;
+}
+
+export interface Address {
+  street: string;
+  houseNumber: string;
+  box: string | null;
+  postalCode: string;
+  city: string;
+  country?: string;
+}
+
+export interface Project extends Address {
+  id: string;
+  immoCompanyId: string;
+  responsibleAgentId: string;
+  reference: string | null;
+  location: LatLng | null;
+  purposeId: string;
+  realEstateTypeId: string;
+  urgencyId: string;
+  statusId: string;
+  phase: string;
+  accessNotes: string | null;
+  createdAt: string;
+}
+
+export interface Advertisement {
+  id: string;
+  typeId: string;
+  stateId: string;
+  productItemId: string | null;
+  methodId: string | null;
+  groundTypeId: string | null;
+  purposeId: string;
+  urgencyId: string;
+  widthCm: number | null;
+  heightCm: number | null;
+  hasSignedSticker: boolean;
+  placementNotes: string | null;
+  installedAt: string | null;
+}
+
+export interface ProjectJob {
+  id: string;
+  advertisementId: string;
+  typeId: string;
+  statusId: string;
+  urgencyId: string;
+  deadline: string;
+  plannedDate: string | null;
+  description: string | null;
+  statusChangedAt: string;
+}
+
+export interface ProjectDetail extends Project {
+  advertisements: Advertisement[];
+  jobs: ProjectJob[];
+}
+
+export interface Page<T> {
+  items: T[];
+  nextCursor: string | null;
+}
+
+export interface Job {
+  id: string;
+  projectId: string;
+  advertisementId: string;
+  typeId: string;
+  effect: string;
+  statusId: string;
+  phase: JobPhase;
+  statusChangedAt: string;
+  urgencyId: string;
+  deadline: string;
+  estimatedMinutes: number;
+  description: string | null;
+  assignedInstallerId: string | null;
+  plannedDate: string | null;
+  advertisementTypeId: string;
+  address: Address;
+  location: LatLng | null;
+}
+
+export interface JobDetail extends Job {
+  items: { itemId: string; sku: string; name: string; kind: string; direction: 'OUT' | 'IN'; quantity: number }[];
+  photos: { id: string; url: string; contentType: string; takenAt: string | null; createdAt: string; uploadedById: string }[];
+  history: { id: string; fromStatusId: string | null; toStatusId: string; changedById: string | null; automatic: boolean; comment: string | null; createdAt: string }[];
+}
+
+export interface NextStatus {
+  toStatusId: string;
+  requiresPhoto: boolean;
+  requiresComment: boolean;
+}
+
+export interface Item {
+  id: string;
+  sku: string;
+  name: string;
+  kind: 'MATERIAL' | 'TOOL';
+  immoCompanyId: string | null;
+  advertisementTypeId: string | null;
+  purposeId: string | null;
+}
+
+export interface InstallationMethod {
+  id: string;
+  code: string;
+  label: Labels;
+  installMinutes: number;
+}
+
+export interface PlanStop {
+  id: string;
+  sequence: number;
+  type: 'START' | 'JOB' | 'WAREHOUSE' | 'END';
+  plannedArrival: string;
+  plannedDeparture: string;
+  driveSecondsFromPrevious: number;
+  distanceMetersFromPrevious: number;
+  projectId: string | null;
+  project: (Address & { accessNotes: string | null; immoCompany: string | null; location: LatLng | null }) | null;
+  warehouse: { name: string; location: LatLng | null } | null;
+  jobs: { id: string; typeId: string; statusId: string; phase: JobPhase; deadline: string; estimatedMinutes: number; description: string | null }[];
+  loads: { itemId: string; sku: string; name: string; unit: string; quantity: number }[];
+}
+
+export interface DayPlan {
+  id: string;
+  date: string;
+  status: 'DRAFT' | 'PUBLISHED' | 'IN_PROGRESS' | 'DONE';
+  installerId: string;
+  installerName: string;
+  licensePlate: string;
+  totalDriveSeconds: number | null;
+  totalDistanceMeters: number | null;
+  stops: PlanStop[];
+}
+
+export interface PlanningRunResult {
+  travelTimes: 'ROAD' | 'STRAIGHT_LINE';
+  plans: { id: string; installerId: string; date: string; jobCount: number }[];
+  unplanned: { jobId: string; reason: 'NO_LOCATION' | 'DOES_NOT_FIT' | 'NO_TIME' | 'DEPENDENCY' }[];
+}

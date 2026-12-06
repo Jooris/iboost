@@ -27,7 +27,8 @@
     "db:seed": "nest build && node --env-file=.env dist/db/seed/seed.js",
     "admin:create": "nest build && node --env-file=.env dist/cli/create-admin.js",
     "routing:prepare": "sh scripts/osrm-prepare.sh",
-    "routing:up": "docker compose --profile routing up -d osrm"
+    "routing:up": "docker compose --profile routing up -d osrm",
+    "web:dev": "npm --prefix web run dev"
   },
   "dependencies": {
     "@nestjs/authentication": "^1.0.0",
