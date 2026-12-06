@@ -47,6 +47,11 @@ export class JobStatusService {
     return this.db.transaction((tx) => this.apply(tx, change, actor));
   }
 
+  /** As changeStatus, inside the caller's transaction (e.g. publishing a whole day plan). */
+  changeStatusIn(tx: Tx, actor: Actor, change: StatusChange): Promise<StatusChangeResult> {
+    return this.apply(tx, change, actor);
+  }
+
   /** The engine changes a job's status by itself (automatic transition): no role check. */
   changeStatusAutomatically(change: StatusChange): Promise<StatusChangeResult> {
     return this.db.transaction((tx) => this.apply(tx, change, null));

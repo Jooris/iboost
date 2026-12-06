@@ -15,5 +15,15 @@ services:
       interval: 5s
       retries: 10
 
+  # Route server (travel times for the planner). Needs road data first: npm run routing:prepare
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    profiles: [routing]
+    command: osrm-routed --algorithm mld --max-table-size 1000 /data/belgium-latest.osrm
+    ports:
+      - '5000:5000'
+    volumes:
+      - ./osrm-data:/data
+
 volumes:
   db-data:

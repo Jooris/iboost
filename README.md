@@ -20,6 +20,11 @@ npm run admin:create -- --email you@immoboost.be --first-name Jan --last-name Pe
 npm run start:dev      # http://localhost:3000/api
 ```
 
+The planner works without a route server, using straight-line estimates. For real travel
+times run `npm run routing:prepare` once and then `npm run routing:up`, and set `OSRM_URL`.
+
+After an update that adds settings, run `npm run db:seed` again: it only adds what is missing.
+
 `admin:create` makes the first ImmoBoost admin. After that, admins invite everyone else.
 
 Email goes through SMTP when `SMTP_URL` is set; for now that is a Gmail account with an app
@@ -38,6 +43,8 @@ account sends at most about 500 mails a day.
 | `npm run db:generate -- --name=<change>` | migration after a schema change in `src/db/schema.ts` (read the SQL before committing) |
 | `npm run db:migrate` | apply migrations (run as a release step) |
 | `npm run db:studio` | browse the database |
+| `npm run routing:prepare` | download and prepare the road data for OSRM (needs Docker; a few minutes) |
+| `npm run routing:up` | start the OSRM route server on port 5000 |
 
 ## API
 
@@ -71,6 +78,10 @@ marked public. Errors: 400 invalid input, 401 not signed in, 403 role not allowe
 | `GET /stock/locations`, `GET /stock/levels`, `GET /stock/movements` | office, installers | |
 | `POST /stock/movements` | office, installers | installers only between a warehouse and their own van |
 | `POST /stock/counts` | planner, admin | books the difference with a counted quantity |
+| `/installers/:id/work-schedule` (GET, PUT) | read: office, the installer; write: planner, admin | weekly hours; empty = default hours on working weekdays |
+| `/installers/:id/absences` (GET, POST, DELETE `/:absenceId`) | read: office, the installer; write: planner, admin | days off |
+| `POST /planning/runs` `{ from, to, installerIds? }` | planner, admin | plans open jobs into draft day plans (replaces the drafts of that period) |
+| `GET /day-plans?from=&to=&installerId=&status=`, `GET /day-plans/:id` | office; installers (own, published) | stops, jobs, loads |
+| `POST /day-plans/:id/publish`, `POST /day-plans/:id/unpublish`, `DELETE /day-plans/:id` | planner, admin | publishing moves the jobs to *Planned* |
 
-Not built yet: planning and route optimisation, photo upload,
-invoicing, geocoding of addresses, and the web app.
+Not built yet: photo upload, invoicing, geocoding of addresses, and the web app.

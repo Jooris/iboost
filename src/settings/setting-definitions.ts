@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+/** HH:MM, 24-hour clock. */
+export const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Expected HH:MM');
+
 /**
  * The settings the app understands, with the shape of their value. Values live in the
  * `settings` table and are changed in the app; `initial` is only what a new installation
@@ -21,6 +24,20 @@ export const SETTING_DEFINITIONS = {
   invoiceDueDays: { schema: z.int().min(0), initial: 30 },
   /** Estimated duration of a job whose type and installation method give none. */
   defaultJobMinutes: { schema: z.int().min(1), initial: 30 },
+  /** Working hours of installers without a weekly schedule of their own (on working weekdays). */
+  defaultWorkdayStart: { schema: clockTime, initial: '08:00' },
+  defaultWorkdayEnd: { schema: clockTime, initial: '16:30' },
+  /** Time at a warehouse for loading and unloading. */
+  warehouseStopMinutes: { schema: z.int().min(0).max(240), initial: 15 },
+  /** How long the planner searches for a better plan. */
+  planningTimeLimitSeconds: { schema: z.int().min(1).max(120), initial: 10 },
+  /**
+   * What one day late costs, per urgency level (Low counts once, Normal twice, …), in minutes
+   * of driving: the planner drives this much further to avoid it.
+   */
+  planningLateDayCostMinutes: { schema: z.int().min(0), initial: 240 },
+  /** What leaving a job out of the plan costs, in minutes of driving (on top of lateness). */
+  planningUnplannedCostMinutes: { schema: z.int().min(0), initial: 60 },
 } as const;
 
 export type SettingKey = keyof typeof SETTING_DEFINITIONS;

@@ -31,3 +31,6 @@ npm-debug.log*
 
 # TypeScript incremental build info
 *.tsbuildinfo
+
+# OSRM road data (npm run routing:prepare)
+/osrm-data

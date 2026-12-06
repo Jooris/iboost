@@ -26,7 +26,7 @@ Codes and translated labels (nl/fr/en) are free to change.
 Purely configurable lists, with no behaviour: purposes, real-estate types, ground types,
 advertisement types (with their *sticker applicable* flag), item categories, urgencies (rank,
 deadline, surcharge), public holidays, and settings (time zone, working weekdays, VAT, invoice
-period, payment term).
+period, payment term, default working hours, and the planner's costs and time limit).
 
 Still fixed in code: user roles (they carry permissions), UI languages, and technical states
 that are not business vocabulary (item kind material/tool, stock location kinds, day-plan and
@@ -226,17 +226,44 @@ Booking rules:
 
 ## Planning
 
-Input: open jobs (location, deadline, duration, dependencies, materials), installers (home
-base, working schedule, absences), vans (capacity, current stock), the warehouse.
+The planner runs for a period (at most 31 days, from today) and makes **draft day plans**: for
+each installer and day, the stops in order (start at home, warehouse visits, jobs, back home)
+with arrival times, and what to load or unload at each warehouse. Jobs at the same project
+on the same day are one stop.
 
-Output: for each installer and day, a **day plan**: ordered stops (jobs, warehouse visits for
-loading/unloading), expected arrival times, and the **start-of-day load list**.
+What it plans: every job in the `REQUESTED` phase (new and rejected work) that has a location,
+except jobs already in another draft. Days that already have a published plan are left alone.
 
-Hard constraints: working hours, van volume/payload never exceeded at any point in the day,
-job dependencies. Soft constraints (minimised): missed deadlines (weighted by urgency rank),
-then driving time. Travel times come from a self-hosted OSRM server (OpenStreetMap data).
+Availability: the installer's weekly schedule (or the *default workday* hours on working
+weekdays if they have none), minus absences and public holidays. With split shifts the day
+runs from the first start to the last end. An installer needs an active van with a home base.
 
-Jobs at the same project on the same day are grouped into one stop.
+Constraints:
+
+- the working day: leave home at the start, be back by the end;
+- the van: its contents are simulated through the days, starting from its current stock.
+  Before a job whose materials aren't in the van, or whose returned materials wouldn't fit,
+  it goes to the warehouse least out of the way, unloads what the rest of the day doesn't need
+  (never below the van's current stock) and loads for as many next jobs as fit (volume and
+  payload). A job that doesn't fit in any van, even alone, isn't planned;
+- dependencies: a job comes after the job it depends on, later in the same route or on a
+  later day (the same day in another van doesn't count, since its timing can't be guaranteed).
+
+It minimises, in this order of weight: lateness (days after the deadline × urgency level × the
+*late day cost* setting), jobs left out (the *unplanned cost* setting plus their lateness after
+the period), and driving time. Travel times come from the OSRM server, or straight-line
+estimates when none is configured. The search runs for *planning time limit* seconds.
+
+The result lists the jobs it couldn't plan, with the reason: no location, doesn't fit in a
+van, waits for a job that isn't planned, or not enough working time.
+
+The planner reviews the drafts and **publishes** them: the jobs move to the default `PLANNED`
+status (through the configured transitions) and are assigned to the installer, who then sees
+the plan. A published plan can be taken back to draft as long as none of its work has started;
+its jobs go back to the default `REQUESTED` status. Running the planner again replaces the
+drafts of that period.
+
+Not yet: moving jobs between plans by hand, checking warehouse stock against the loads, breaks.
 
 ## Invoicing
 
