@@ -102,16 +102,29 @@ export class JobsService {
         .innerJoin(items, eq(items.id, jobItems.itemId))
         .where(eq(jobItems.jobId, id)),
       this.db
-        .select({ id: jobPhotos.id, contentType: jobPhotos.contentType, takenAt: jobPhotos.takenAt, createdAt: jobPhotos.createdAt })
+        .select({
+          id: jobPhotos.id,
+          contentType: jobPhotos.contentType,
+          takenAt: jobPhotos.takenAt,
+          location: jobPhotos.location,
+          uploadedById: jobPhotos.uploadedById,
+          createdAt: jobPhotos.createdAt,
+        })
         .from(jobPhotos)
-        .where(eq(jobPhotos.jobId, id)),
+        .where(eq(jobPhotos.jobId, id))
+        .orderBy(asc(jobPhotos.createdAt)),
       this.db
         .select()
         .from(jobStatusHistory)
         .where(eq(jobStatusHistory.jobId, id))
         .orderBy(asc(jobStatusHistory.createdAt)),
     ]);
-    return { ...present(job), items: lines, photos, history };
+    return {
+      ...present(job),
+      items: lines,
+      photos: photos.map((p) => ({ ...withLatLng(p), url: `/api/jobs/${id}/photos/${p.id}` })),
+      history,
+    };
   }
 
   /** The statuses this user may move the job to now, with what each requires. */
@@ -166,12 +179,16 @@ export class JobsService {
       .$dynamic();
   }
 
-  /** Immo users: their company's jobs. Installers: the jobs assigned to them. */
   private scope(actor: Actor): SQL | undefined {
-    if (isImmoUser(actor)) return eq(projects.immoCompanyId, actor.immoCompanyId);
-    if (actor.role === 'INSTALLER') return eq(jobs.assignedInstallerId, actor.id);
-    return undefined;
+    return jobScope(actor);
   }
+}
+
+/** The jobs an actor may see (on a query joining projects). Immo users: their company's. Installers: assigned to them. */
+export function jobScope(actor: Actor): SQL | undefined {
+  if (isImmoUser(actor)) return eq(projects.immoCompanyId, actor.immoCompanyId);
+  if (actor.role === 'INSTALLER') return eq(jobs.assignedInstallerId, actor.id);
+  return undefined;
 }
 
 function decodeCursor(cursor: string): { deadline: string; id: string } {

@@ -23,6 +23,9 @@ npm run start:dev      # http://localhost:3000/api
 The planner works without a route server, using straight-line estimates. For real travel
 times run `npm run routing:prepare` once and then `npm run routing:up`, and set `OSRM_URL`.
 
+Photos are stored in `var/storage` in development; set `S3_BUCKET` (see `.env.example`) for
+S3 or an S3-compatible store in production. They are private and served only through the API.
+
 After an update that adds settings, run `npm run db:seed` again: it only adds what is missing.
 
 `admin:create` makes the first ImmoBoost admin. After that, admins invite everyone else.
@@ -69,6 +72,9 @@ marked public. Errors: 400 invalid input, 401 not signed in, 403 role not allowe
 | `POST /projects/:id/sign`, `POST /projects/:id/close` | immo users, admin | sold/rented (stickers); remove all and close |
 | `GET /jobs?phases=&assignedInstallerId=&deadlineTo=` | all (scoped) | by deadline |
 | `GET /jobs/:id`, `GET /jobs/:id/next-statuses`, `POST /jobs/:id/status` | all (scoped) | allowed changes are configured per role |
+| `POST /jobs/:id/photos` (multipart: `photo`, optional `takenAt`, `lat`, `lng`) | installer (own job, in progress); planner, admin | JPEG, PNG, WebP, HEIC or AVIF, at most 20 MB, 20 per job |
+| `GET /jobs/:id/photos/:photoId` | whoever sees the job | the image |
+| `DELETE /jobs/:id/photos/:photoId` | installer (own photo, in progress); planner, admin | |
 | `PUT /jobs/:id/items` | planner, admin | replace the materials/tools of a job not started yet |
 | `GET /items`, `GET /items/:id` | signed in | immo users see active generic materials and their own company's |
 | `POST /items`, `PATCH /items/:id` | admin | catalog (materials and tools) |
@@ -84,4 +90,4 @@ marked public. Errors: 400 invalid input, 401 not signed in, 403 role not allowe
 | `GET /day-plans?from=&to=&installerId=&status=`, `GET /day-plans/:id` | office; installers (own, published) | stops, jobs, loads |
 | `POST /day-plans/:id/publish`, `POST /day-plans/:id/unpublish`, `DELETE /day-plans/:id` | planner, admin | publishing moves the jobs to *Planned* |
 
-Not built yet: photo upload, invoicing, geocoding of addresses, and the web app.
+Not built yet: invoicing, geocoding of addresses, and the web app.

@@ -15,7 +15,9 @@ import { AppExceptionFilter } from './common/app-exception.filter.js';
 import { DbModule } from './db/db.module.js';
 import { HealthController } from './health/health.controller.js';
 import { mailModule } from './mail.config.js';
+import { storageModule } from './storage.config.js';
 import { JobsModule } from './jobs/jobs.module.js';
+import { PhotosModule } from './photos/photos.module.js';
 import { PlanningModule } from './planning/planning.module.js';
 import { ProjectsModule } from './projects/projects.module.js';
 import { StockModule } from './stock/stock.module.js';
@@ -31,6 +33,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 600 }]),
     DbModule,
     mailModule,
+    storageModule,
     // Order matters: authentication's guard sets the user that authorization reads.
     AuthenticationModule.forRootAsync({
       inject: [ConfigService],
@@ -58,6 +61,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     CatalogModule,
     StockModule,
     PlanningModule,
+    PhotosModule,
     // Distributed tracing, auto-correlated logs, request/job metrics, error
     // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com,
     // then run `npx @nestjs/observe link` to write your key pair into .env.

@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { PasswordHasher } from '@nestjs/authentication';
 import { getDrizzleToken } from '@nestjs/drizzle';
 import { InMemoryMailTransport, MailTransport } from '@nestjs/mail';
+import { InMemoryDisk, STORAGE_MODULE_OPTIONS } from '@nestjs/storage';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
@@ -22,6 +23,7 @@ export async function createTestApp() {
   await seedDefaults(database.db);
   const db = database.db as unknown as Database;
   const mailbox = new InMemoryMailTransport();
+  const photos = new InMemoryDisk();
   const hasher = new PasswordHasher({ logN: 10 });
 
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -29,6 +31,8 @@ export async function createTestApp() {
     .useValue(db)
     .overrideProvider(MailTransport)
     .useValue(mailbox)
+    .overrideProvider(STORAGE_MODULE_OPTIONS)
+    .useValue({ default: 'photos', disks: { photos } })
     .overrideProvider(PasswordHasher)
     .useValue(hasher)
     .compile();
@@ -64,6 +68,8 @@ export async function createTestApp() {
   return {
     app,
     db,
+    /** The photo storage, in memory. */
+    photos,
     /** Sent mail, oldest first. */
     get mails() {
       return mailbox.mails.map((m) => ({ to: m.to[0].address, subject: m.subject, text: m.text ?? '' }));

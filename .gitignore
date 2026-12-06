@@ -34,3 +34,6 @@ npm-debug.log*
 
 # OSRM road data (npm run routing:prepare)
 /osrm-data
+
+# Local file storage (development)
+/var

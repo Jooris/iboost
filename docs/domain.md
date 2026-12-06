@@ -167,6 +167,12 @@ install/remove/service time, otherwise the *default job duration* setting.
 
 Installers only see and change the jobs assigned to them.
 
+**Photos** show the work on site. The installer takes them while the job is in progress (the
+*Finished* transition requires one by default), with when and where they were taken. The office
+can add or remove photos until the job is invoiced. Everyone who sees the job sees its photos:
+the immo company approves or rejects the work from them. The file type is checked from the
+file's content; photos are private and only served through the app.
+
 ### Urgency → deadline and price
 
 Each urgency has a rank, a deadline in working days and a price surcharge; a company can have its
