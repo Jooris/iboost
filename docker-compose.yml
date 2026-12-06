@@ -25,5 +25,14 @@ services:
     volumes:
       - ./osrm-data:/data
 
+  # Address search (suggestions while typing an address). Needs data first: npm run geocoding:prepare
+  photon:
+    build: docker/photon
+    profiles: [geocoding]
+    ports:
+      - '2322:2322'
+    volumes:
+      - ./photon-data:/data
+
 volumes:
   db-data:

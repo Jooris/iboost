@@ -23,6 +23,13 @@ npm run start:dev      # http://localhost:3000/api
 The planner works without a route server, using straight-line estimates. For real travel
 times run `npm run routing:prepare` once and then `npm run routing:up`, and set `OSRM_URL`.
 
+Address fields suggest addresses while typing, from Photon (OpenStreetMap search) on your own
+server: run `npm run geocoding:prepare` once (downloads about 450 MB of Belgian addresses and
+imports them; a few minutes) and then `npm run geocoding:up`, and set `PHOTON_URL`. Choosing a
+suggestion fills in the address and puts the pin on the map, which can still be moved to where
+the sign goes. Without Photon the fields are typed in full, as before. Refresh the addresses
+now and then by running `geocoding:prepare` again and restarting Photon.
+
 Photos are stored in `var/storage` in development; set `S3_BUCKET` (see `.env.example`) for
 S3 or an S3-compatible store in production. They are private and served only through the API.
 
@@ -84,6 +91,8 @@ Administration (`/admin`), per role:
 | `npm run db:studio` | browse the database |
 | `npm run routing:prepare` | download and prepare the road data for OSRM (needs Docker; a few minutes) |
 | `npm run routing:up` | start the OSRM route server on port 5000 |
+| `npm run geocoding:prepare` | download and import the Belgian addresses for Photon (needs Docker; a few minutes) |
+| `npm run geocoding:up` | start the Photon address search on port 2322 |
 
 ## API
 
@@ -98,6 +107,7 @@ marked public. Errors: 400 invalid input, 401 not signed in, 403 role not allowe
 | `GET /config` | signed in | all lists, status transitions, holidays, settings |
 | `/config/lists/:list` (GET, POST, PATCH `/:id`, DELETE `/:id`) | admin | purposes, real-estate-types, ground-types, item-categories, advertisement-types, urgencies, job-types, job-statuses, project-statuses, advertisement-states |
 | `/config/job-status-transitions`, `/config/public-holidays/:date`, `/config/settings/:key` | admin | |
+| `GET /geocoding/status`, `GET /geocoding/search?q=` (optional `lang`, `limit`, `lat`, `lng`) | everyone signed in | address suggestions; 503 when Photon is not set up or down |
 | `/immo-companies` | admin; immo admin (own branding) | |
 | `/users`, `POST /users/:id/invite` | admin; immo admin (own company) | creating a user emails an invitation |
 | `GET /projects?state=open\|closed\|all&q=&statusId=&cursor=` | immo users (own), office | paged, newest first |
@@ -126,4 +136,4 @@ marked public. Errors: 400 invalid input, 401 not signed in, 403 role not allowe
 | `GET /day-plans?from=&to=&installerId=&status=`, `GET /day-plans/:id` | office; installers (own, published) | stops, jobs, loads |
 | `POST /day-plans/:id/publish`, `POST /day-plans/:id/unpublish`, `DELETE /day-plans/:id` | planner, admin | publishing moves the jobs to *Planned* |
 
-Not built yet: invoicing, geocoding of addresses, and the web app.
+Not built yet: invoicing.

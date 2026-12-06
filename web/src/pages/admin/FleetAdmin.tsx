@@ -163,7 +163,7 @@ function WarehouseDialog({ warehouse, onClose, onSaved }: { warehouse: Warehouse
         }}
       >
         <TextInput label={t('companies.name')} value={name} onChange={setName} required maxLength={100} />
-        <AddressFields value={address} onChange={setAddress} />
+        <AddressFields value={address} onChange={setAddress} onLocation={setLocation} />
         <LocationPicker value={location} onChange={setLocation} kind="warehouse" />
         <Checkbox label={t('common.active')} checked={active} onChange={setActive} />
         <ErrorMessage error={save.error} />
@@ -224,7 +224,7 @@ function VanDialog({ van, installers, takenBy, onClose, onSaved }: { van: Van | 
           <NumberInput label={t('fleet.payloadKg')} value={v.maxPayloadKg} onChange={(x) => set('maxPayloadKg', x)} required min={1} step="any" />
         </div>
         <p className="field-hint">{t('fleet.homeHint')}</p>
-        <AddressFields value={address} onChange={setAddress} />
+        <AddressFields value={address} onChange={setAddress} onLocation={setLocation} />
         <LocationPicker value={location} onChange={setLocation} kind="home" />
         <Checkbox label={t('common.active')} checked={v.active} onChange={(x) => set('active', x)} />
         <ErrorMessage error={save.error} />

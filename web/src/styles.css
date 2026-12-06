@@ -239,3 +239,15 @@ td.minus { color: var(--red); }
 .week-day strong { text-transform: capitalize; }
 .period { display: flex; align-items: center; gap: 0.3rem; }
 .period input { padding: 0.35rem 0.4rem; min-height: 38px; }
+
+/* ------------------------------------------------------------ address search */
+.combo { position: relative; }
+.suggestions {
+  position: absolute; top: calc(100% + 2px); left: 0; right: 0; z-index: 1000;
+  list-style: none; margin: 0; padding: 0.25rem 0; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / 12%);
+  max-height: 18rem; overflow-y: auto;
+}
+.suggestions li { padding: 0.55rem 0.75rem; cursor: pointer; }
+.suggestions li.active, .suggestions li[role='option']:hover { background: var(--green-50); }
+.suggestions li.muted { cursor: default; }

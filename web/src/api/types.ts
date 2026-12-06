@@ -330,3 +330,13 @@ export interface Absence {
   endDate: string;
   reason: string | null;
 }
+
+/** An address found by the address search. houseNumber is empty for a street. */
+export interface AddressSuggestion {
+  label: string;
+  street: string;
+  houseNumber: string;
+  postalCode: string;
+  city: string;
+  location: LatLng;
+}

@@ -34,6 +34,7 @@ npm-debug.log*
 
 # OSRM road data (npm run routing:prepare)
 /osrm-data
+/photon-data
 
 # Local file storage (development)
 /var

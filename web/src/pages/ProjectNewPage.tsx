@@ -3,7 +3,9 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { api } from '../api/client';
 import { useConfig } from '../api/config';
-import type { LatLng, Project } from '../api/types';
+import type { Address, LatLng, Project } from '../api/types';
+import { emptyAddress } from '../components/address';
+import { AddressFields } from '../components/AddressFields';
 import { MapView } from '../components/MapView';
 import { Button, ErrorMessage, Field } from '../components/ui';
 import { useI18n } from '../i18n/i18n-context';
@@ -13,18 +15,15 @@ export function ProjectNewPage() {
   const config = useConfig();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [form, setForm] = useState({ street: '', houseNumber: '', box: '', postalCode: '', city: '', reference: '', purposeId: '', realEstateTypeId: '', urgencyId: '', accessNotes: '' });
+  const [address, setAddress] = useState<Address>(emptyAddress);
+  const [form, setForm] = useState({ reference: '', purposeId: '', realEstateTypeId: '', urgencyId: '', accessNotes: '' });
   const [location, setLocation] = useState<LatLng | null>(null);
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   const create = useMutation({
     mutationFn: () =>
       api.post<{ id: string } & Project>('/projects', {
-        street: form.street,
-        houseNumber: form.houseNumber,
-        box: form.box || null,
-        postalCode: form.postalCode,
-        city: form.city,
+        ...address,
         reference: form.reference || null,
         purposeId: form.purposeId,
         realEstateTypeId: form.realEstateTypeId,
@@ -50,25 +49,7 @@ export function ProjectNewPage() {
       </div>
       <form onSubmit={submit} className="two-columns">
         <div className="stack">
-          <div className="row">
-            <Field label={t('address.street')}>
-              <input required value={form.street} onChange={set('street')} autoComplete="address-line1" />
-            </Field>
-            <Field label={t('address.number')}>
-              <input required value={form.houseNumber} onChange={set('houseNumber')} className="narrow" />
-            </Field>
-            <Field label={t('address.box')}>
-              <input value={form.box} onChange={set('box')} className="narrow" />
-            </Field>
-          </div>
-          <div className="row">
-            <Field label={t('address.postalCode')}>
-              <input required value={form.postalCode} onChange={set('postalCode')} className="narrow" autoComplete="postal-code" />
-            </Field>
-            <Field label={t('address.city')}>
-              <input required value={form.city} onChange={set('city')} autoComplete="address-level2" />
-            </Field>
-          </div>
+          <AddressFields value={address} onChange={setAddress} onLocation={setLocation} />
           <Field label={t('projects.purpose')}>
             <select required value={form.purposeId} onChange={set('purposeId')}>
               <option value="">—</option>
@@ -106,7 +87,7 @@ export function ProjectNewPage() {
           </Field>
         </div>
         <div className="stack">
-          <Field label={t('projects.location')} hint={location ? `${location.lat}, ${location.lng}` : t('projects.locationHint')}>
+          <Field label={t('projects.location')} hint={location ? t('projects.moveHint') : t('projects.locationHint')}>
             <MapView onPick={setLocation} markers={location ? [{ position: location, kind: 'pin' }] : []} className="map-tall" />
           </Field>
           <ErrorMessage error={create.error} />

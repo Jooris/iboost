@@ -28,6 +28,8 @@
     "admin:create": "nest build && node --env-file=.env dist/cli/create-admin.js",
     "routing:prepare": "sh scripts/osrm-prepare.sh",
     "routing:up": "docker compose --profile routing up -d osrm",
+    "geocoding:prepare": "sh scripts/photon-prepare.sh",
+    "geocoding:up": "docker compose --profile geocoding up -d photon",
     "web:dev": "npm --prefix web run dev"
   },
   "dependencies": {

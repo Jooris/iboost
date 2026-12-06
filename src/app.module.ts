@@ -10,6 +10,7 @@ import { trustedOrigins } from './app.setup.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { CompaniesModule } from './companies/companies.module.js';
+import { GeocodingModule } from './geocoding/geocoding.module.js';
 import { AppConfigModule } from './config/config.module.js';
 import { AppExceptionFilter } from './common/app-exception.filter.js';
 import { DbModule } from './db/db.module.js';
@@ -55,6 +56,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthModule,
     AppConfigModule,
     CompaniesModule,
+    GeocodingModule,
     UsersModule,
     JobsModule,
     ProjectsModule,

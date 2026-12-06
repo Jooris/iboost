@@ -12,10 +12,23 @@ import type { Database } from '../../src/db/database.js';
 import * as s from '../../src/db/schema.js';
 import { seedDefaults } from '../../src/db/seed/seed-defaults.js';
 import { createTestDatabase } from '../../src/db/test-database.testing.js';
+import { Geocoder, type AddressSuggestion, type SearchOptions } from '../../src/geocoding/geocoder.js';
 
 process.env.APP_URL = 'http://app.test';
 
 /** The whole app on a fresh PGlite database with the default reference data. */
+/** Answers address searches from a fixed list; records what was asked. */
+export class FakeGeocoder extends Geocoder {
+  available = true;
+  readonly searches: { query: string; options: SearchOptions }[] = [];
+  results: AddressSuggestion[] = [];
+
+  search(query: string, options: SearchOptions): Promise<AddressSuggestion[]> {
+    this.searches.push({ query, options });
+    return Promise.resolve(this.results);
+  }
+}
+
 export async function createTestApp() {
   // Imported after APP_URL is set: AppModule reads the environment when it loads.
   const { AppModule } = await import('../../src/app.module.js');
@@ -25,6 +38,7 @@ export async function createTestApp() {
   const mailbox = new InMemoryMailTransport();
   const photos = new InMemoryDisk();
   const hasher = new PasswordHasher({ logN: 10 });
+  const geocoder = new FakeGeocoder();
 
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(getDrizzleToken())
@@ -35,6 +49,8 @@ export async function createTestApp() {
     .useValue({ default: 'photos', disks: { photos } })
     .overrideProvider(PasswordHasher)
     .useValue(hasher)
+    .overrideProvider(Geocoder)
+    .useValue(geocoder)
     .compile();
   const app = configureApp(moduleRef.createNestApplication()) as INestApplication<App>;
   await app.init();
@@ -70,6 +86,8 @@ export async function createTestApp() {
     db,
     /** The photo storage, in memory. */
     photos,
+    /** The address search, answering from `geocoder.results`. */
+    geocoder,
     /** Sent mail, oldest first. */
     get mails() {
       return mailbox.mails.map((m) => ({ to: m.to[0].address, subject: m.subject, text: m.text ?? '' }));
