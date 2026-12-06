@@ -2,7 +2,7 @@
 
 ImmoBoost installs, maintains and removes advertising (billboards, stickers, …) at real-estate
 sites for several real-estate ("immo") companies. This document is the reference for the data
-model and the workflow rules. Items marked **Assumption** are still to be confirmed.
+model and the workflow rules. Items marked **Assumption** are still to be confirmed. The tables and their relations are drawn in [database.md](database.md).
 
 ## Principle: configuration is data
 

@@ -4,6 +4,7 @@ Web application for ImmoBoost: placing, maintaining and removing advertising (bi
 stickers, …) at real-estate sites for several immo companies, with planning for the installers.
 
 - Domain model and workflow rules: [docs/domain.md](docs/domain.md)
+- Database: tables, relations and diagrams in [docs/database.md](docs/database.md)
 - Backend: NestJS 12 (ESM), PostgreSQL + PostGIS, Drizzle ORM
 
 ## Getting started
