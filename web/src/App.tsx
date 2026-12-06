@@ -6,6 +6,7 @@ import { homeFor } from './auth/roles';
 import { Layout } from './components/Layout';
 import { Loading } from './components/ui';
 import { useI18n } from './i18n/i18n-context';
+import { adminSectionsFor, sectionRoles } from './pages/admin/admin-shared';
 import { ForgotPasswordPage, SetPasswordPage, SignInPage } from './pages/AuthPages';
 
 // Pages load on first use: installers on 4G don't download the planner's screens.
@@ -17,6 +18,32 @@ const PlanningPage = page(() => import('./pages/PlanningPage'), 'PlanningPage');
 const ProjectDetailPage = page(() => import('./pages/ProjectDetailPage'), 'ProjectDetailPage');
 const ProjectNewPage = page(() => import('./pages/ProjectNewPage'), 'ProjectNewPage');
 const ProjectsPage = page(() => import('./pages/ProjectsPage'), 'ProjectsPage');
+const AdminLayout = page(() => import('./pages/admin/AdminLayout'), 'AdminLayout');
+const UsersAdmin = page(() => import('./pages/admin/UsersAdmin'), 'UsersAdmin');
+const CompaniesAdmin = page(() => import('./pages/admin/CompaniesAdmin'), 'CompaniesAdmin');
+const SchedulesAdmin = page(() => import('./pages/admin/SchedulesAdmin'), 'SchedulesAdmin');
+const StockAdmin = page(() => import('./pages/admin/StockAdmin'), 'StockAdmin');
+const FleetAdmin = page(() => import('./pages/admin/FleetAdmin'), 'FleetAdmin');
+const ItemsAdmin = page(() => import('./pages/admin/CatalogAdmin'), 'ItemsAdmin');
+const MethodsAdmin = page(() => import('./pages/admin/CatalogAdmin'), 'MethodsAdmin');
+const ListsAdmin = page(() => import('./pages/admin/ConfigAdmin'), 'ListsAdmin');
+const TransitionsAdmin = page(() => import('./pages/admin/ConfigAdmin'), 'TransitionsAdmin');
+const HolidaysAdmin = page(() => import('./pages/admin/ConfigAdmin'), 'HolidaysAdmin');
+const SettingsAdmin = page(() => import('./pages/admin/ConfigAdmin'), 'SettingsAdmin');
+
+const ADMIN_PAGES: [string, ComponentType][] = [
+  ['users', UsersAdmin],
+  ['companies', CompaniesAdmin],
+  ['schedules', SchedulesAdmin],
+  ['stock', StockAdmin],
+  ['fleet', FleetAdmin],
+  ['items', ItemsAdmin],
+  ['methods', MethodsAdmin],
+  ['lists', ListsAdmin],
+  ['transitions', TransitionsAdmin],
+  ['holidays', HolidaysAdmin],
+  ['settings', SettingsAdmin],
+];
 
 const IMMO: Role[] = ['IMMO_AGENT', 'IMMO_ADMIN'];
 const OFFICE: Role[] = ['PLANNER', 'ADMIN'];
@@ -34,6 +61,13 @@ function RequireAuth({ roles, children }: { roles?: Role[]; children: ReactNode 
 function Home() {
   const { user } = useAuth();
   return <Navigate to={user ? homeFor(user.role) : '/sign-in'} replace />;
+}
+
+/** The first administration section the user may open. */
+function AdminHome() {
+  const { user } = useAuth();
+  const first = user && adminSectionsFor(user.role)[0];
+  return <Navigate to={first ? `/admin/${first.path}` : '/'} replace />;
 }
 
 function NotFound() {
@@ -64,6 +98,12 @@ export function App() {
           <Route path="jobs/:id" element={<JobPage />} />
           <Route path="planning" element={<RequireAuth roles={OFFICE}><PlanningPage /></RequireAuth>} />
           <Route path="my-day" element={<RequireAuth roles={['INSTALLER']}><MyDayPage /></RequireAuth>} />
+          <Route path="admin" element={<AdminLayout />}>
+            <Route index element={<AdminHome />} />
+            {ADMIN_PAGES.map(([path, Page]) => (
+              <Route key={path} path={path === 'lists' ? 'lists/:list?' : path} element={<RequireAuth roles={sectionRoles(path)}><Page /></RequireAuth>} />
+            ))}
+          </Route>
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

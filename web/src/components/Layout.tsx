@@ -2,6 +2,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router';
 import type { Locale } from '../api/types';
 import { useAuth, useUser } from '../auth/auth-context';
 import { isImmo } from '../auth/roles';
+import { adminSectionsFor } from '../pages/admin/admin-shared';
 import { useI18n } from '../i18n/i18n-context';
 import type { MessageKey } from '../i18n/messages';
 
@@ -20,6 +21,7 @@ export function Layout() {
           ['/jobs', 'nav.jobs'],
           ['/projects', 'nav.projects'],
         ];
+  if (adminSectionsFor(user.role).length > 0) links.push(['/admin', 'nav.admin']);
 
   return (
     <div className="shell">

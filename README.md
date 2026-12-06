@@ -57,8 +57,17 @@ origin for sign-in). Maps use OpenStreetMap tiles.
 | Planner, admin | planning board (plan a period, review drafts on the map, publish), jobs by deadline, any job |
 | Installer | my day (stops, loading list, navigation links), job: start, take photos, finish |
 
-Not in the web app yet: administration screens (users, companies, configuration lists, catalog,
-fleet, stock, schedules); the API has them.
+Administration (`/admin`), per role:
+
+| Section | Who | What |
+| --- | --- | --- |
+| Users | admin; immo admin (own company) | invite, edit, deactivate, resend invitation or password link |
+| Immo companies | admin; immo admin (own branding) | address, VAT, invoice e-mail, logo, brand colour, language |
+| Working hours | admin, planner | weekly hours per installer (or the defaults), absences |
+| Stock | admin, planner | levels per warehouse or van, movements, move stock, inventory count |
+| Warehouses & vans | admin | addresses and map location, van capacity, which installer drives it |
+| Items, installation methods | admin | catalogue with prices; methods with grounds, durations and bill of materials |
+| Lists, status rules, public holidays, settings | admin | every configurable list (types, statuses, urgencies…), who may move a job between statuses, planning and invoicing settings |
 
 
 

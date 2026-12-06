@@ -18,7 +18,7 @@ describe('sign-in', () => {
 
   it('takes an immo agent to the projects', async () => {
     const calls = fakeApi({ 'GET /api/auth/me': [401, {}], 'POST /api/auth/sign-in': [200, agent] });
-    renderApp(<SignInPage />, { path: '/sign-in', routes: [['/projects', <p>projects page</p>]] });
+    renderApp(<SignInPage />, { path: '/sign-in', routes: [['/projects', <p key="projects">projects page</p>]] });
     await userEvent.type(await screen.findByLabelText('E-mail'), 'an@immo.be');
     await userEvent.type(screen.getByLabelText('Wachtwoord'), 'correct horse battery');
     await userEvent.click(screen.getByRole('button', { name: 'Aanmelden' }));
@@ -34,7 +34,7 @@ describe('set password', () => {
       'GET /api/auth/me': () => (signedIn ? [200, agent] : [401, {}]),
       'POST /api/auth/password/set': () => ((signedIn = true), [204, null]),
     });
-    renderApp(<SetPasswordPage />, { path: '/set-password?token=abc123', routes: [['/', <p>home</p>]] });
+    renderApp(<SetPasswordPage />, { path: '/set-password?token=abc123', routes: [['/', <p key="home">home</p>]] });
     await userEvent.type(await screen.findByLabelText('Nieuw wachtwoord'), 'a long new password');
     await userEvent.type(screen.getByLabelText('Herhaal wachtwoord'), 'a long new password');
     await userEvent.click(screen.getByRole('button', { name: 'Opslaan en aanmelden' }));

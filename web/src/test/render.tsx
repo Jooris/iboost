@@ -20,7 +20,8 @@ export function fakeApi(routes: Record<string, [number, unknown] | ((body: unkno
   return calls;
 }
 
-export function renderApp(ui: ReactNode, { path = '/', routes = [] }: { path?: string; routes?: [string, ReactNode][] } = {}) {
+/** Renders `ui` at `path` (matched by `pattern`, if it has parameters), signed in as whoever GET /api/auth/me returns. */
+export function renderApp(ui: ReactNode, { path = '/', pattern, routes = [] }: { path?: string; pattern?: string; routes?: [string, ReactNode][] } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -28,7 +29,7 @@ export function renderApp(ui: ReactNode, { path = '/', routes = [] }: { path?: s
         <AuthProvider>
           <MemoryRouter initialEntries={[path]}>
             <Routes>
-              <Route path={path.split('?')[0]} element={ui} />
+              <Route path={pattern ?? path.split('?')[0]} element={ui} />
               {routes.map(([p, el]) => (
                 <Route key={p} path={p} element={el} />
               ))}

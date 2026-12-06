@@ -192,3 +192,50 @@ input.narrow { width: 7rem; }
 .my-day { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 0.75rem; }
 .day-switcher { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .day-switcher h1 { text-align: center; flex: 1; font-size: 1.3rem; text-transform: capitalize; }
+
+/* ------------------------------------------------------------ form controls */
+input[type='checkbox'], input[type='radio'] { width: 1.15rem; height: 1.15rem; min-height: 0; padding: 0; accent-color: var(--green-700); flex: none; }
+input.color, input[type='color'] { width: 4rem; padding: 0.2rem; cursor: pointer; }
+input[type='time'] { width: auto; }
+label.inline { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; cursor: pointer; }
+.checkbox { display: flex; flex-direction: column; gap: 0.15rem; }
+.checkbox label { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; font-size: 0.9rem; cursor: pointer; min-height: 32px; }
+.checkbox .field-hint { padding-left: 1.65rem; }
+fieldset.checkbox-group, fieldset.labels-input { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+.checkbox-options { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; }
+.checkbox-options label { display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; min-height: 32px; }
+.labels-row { display: flex; align-items: center; gap: 0.5rem; }
+.lang { width: 2rem; font-size: 0.75rem; font-weight: 700; color: var(--muted); letter-spacing: 0.05em; }
+.swatch { display: inline-block; width: 0.9rem; height: 0.9rem; border-radius: 50%; border: 1px solid rgb(0 0 0 / 15%); vertical-align: -0.1rem; }
+.row.align-end { align-items: flex-end; }
+code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 0.85em; background: #eef1ef; padding: 0.05rem 0.3rem; border-radius: 4px; }
+tr.inactive td { color: var(--muted); }
+tr.inactive td .btn-link { color: var(--muted); }
+td.plus { color: var(--green-700); }
+td.minus { color: var(--red); }
+.map-small { height: 220px; }
+
+/* ------------------------------------------------------------ administration */
+.admin { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.admin-nav { display: flex; flex-direction: column; gap: 0.1rem; position: sticky; top: 1rem; }
+.admin-nav a { padding: 0.45rem 0.7rem; border-radius: 8px; color: var(--ink); text-decoration: none; font-size: 0.95rem; }
+.admin-nav a:hover { background: #eaeeec; }
+.admin-nav a.active { background: var(--green-50); color: var(--green-900); font-weight: 600; }
+.admin-content { min-width: 0; }
+@media (max-width: 800px) {
+  .admin { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+  .admin-nav { position: static; flex-direction: row; overflow-x: auto; padding-bottom: 0.25rem; }
+  .admin-nav a { white-space: nowrap; }
+}
+.settings { display: flex; flex-direction: column; gap: 0.6rem; }
+.setting { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem 1.5rem; align-items: center; }
+.setting p { margin: 0.15rem 0 0; }
+.setting > .alert { grid-column: 1 / -1; }
+.setting-editor { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; justify-content: flex-end; }
+.setting-editor select { width: auto; max-width: 16rem; }
+@media (max-width: 640px) { .setting { grid-template-columns: minmax(0, 1fr); } .setting-editor { justify-content: flex-start; } }
+.week { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.75rem; }
+.week-day { display: flex; flex-direction: column; gap: 0.35rem; align-items: flex-start; }
+.week-day strong { text-transform: capitalize; }
+.period { display: flex; align-items: center; gap: 0.3rem; }
+.period input { padding: 0.35rem 0.4rem; min-height: 38px; }

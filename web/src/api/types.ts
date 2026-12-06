@@ -190,3 +190,143 @@ export interface PlanningRunResult {
   plans: { id: string; installerId: string; date: string; jobCount: number }[];
   unplanned: { jobId: string; reason: 'NO_LOCATION' | 'DOES_NOT_FIT' | 'NO_TIME' | 'DEPENDENCY' }[];
 }
+
+// ---------------------------------------------------------------- administration
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  phone: string | null;
+  role: Role;
+  locale: Locale;
+  immoCompanyId: string | null;
+  active: boolean;
+  hasPassword: boolean;
+  createdAt: string;
+}
+
+export interface Company extends Address {
+  id: string;
+  name: string;
+  vatNumber: string | null;
+  billingEmail: string | null;
+  logoUrl: string | null;
+  brandColor: string | null;
+  defaultLocale: Locale;
+  active: boolean;
+}
+
+/** A row of a configurable list with every column it may have. */
+export type ConfigListRow = ConfigRow & Record<string, unknown>;
+
+export interface Transition {
+  id: string;
+  fromStatusId: string;
+  toStatusId: string;
+  allowedRoles: Role[];
+  requiresPhoto: boolean;
+  requiresComment: boolean;
+  autoAfterWorkingDays: number | null;
+}
+
+export interface Holiday {
+  date: string;
+  label: Labels;
+}
+
+export interface FullConfig extends Config {
+  lists: Record<ListName, ConfigListRow[]>;
+  jobStatusTransitions: Transition[];
+  publicHolidays: Holiday[];
+}
+
+export interface CatalogItem extends Item {
+  categoryId: string | null;
+  isSignedSticker: boolean;
+  locale: Locale | null;
+  widthCm: number | null;
+  heightCm: number | null;
+  unit: string;
+  volumeLiters: number;
+  weightKg: number;
+  unitPriceCents: number | null;
+  active: boolean;
+}
+
+export interface MethodDetail extends InstallationMethod {
+  description: string | null;
+  advertisementTypeId: string;
+  maxWidthCm: number | null;
+  maxHeightCm: number | null;
+  removeMinutes: number;
+  serviceMinutes: number;
+  active: boolean;
+  groundTypeIds: string[];
+  realEstateTypeIds: string[];
+  items: { itemId: string; sku: string; name: string; kind: string; quantity: number; returnedOnRemoval: boolean }[];
+}
+
+export interface Warehouse extends Address {
+  id: string;
+  name: string;
+  location: LatLng | null;
+  active: boolean;
+  stockLocationId: string | null;
+}
+
+export interface Van extends Address {
+  id: string;
+  licensePlate: string;
+  name: string | null;
+  installerId: string | null;
+  location: LatLng | null;
+  capacityLiters: number;
+  maxPayloadKg: number;
+  active: boolean;
+  stockLocationId: string | null;
+}
+
+export interface StockLocation {
+  id: string;
+  type: 'WAREHOUSE' | 'VAN' | 'SITE';
+  warehouseName: string | null;
+  vanPlate: string | null;
+  installerId: string | null;
+  projectAddress: string | null;
+}
+
+export interface StockLevel {
+  locationId: string;
+  itemId: string;
+  sku: string;
+  name: string;
+  kind: string;
+  unit: string;
+  quantity: number;
+}
+
+export interface StockMovement {
+  id: string;
+  itemId: string;
+  quantity: number;
+  fromLocationId: string | null;
+  toLocationId: string | null;
+  jobId: string | null;
+  reason: string;
+  createdAt: string;
+}
+
+export interface ScheduleRow {
+  weekday: number;
+  startTime: string;
+  endTime: string;
+}
+
+export interface Absence {
+  id: string;
+  startDate: string;
+  endDate: string;
+  reason: string | null;
+}
