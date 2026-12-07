@@ -302,6 +302,18 @@ input.narrow { width: 7rem; }
 .map-pin-pin, .map-pin-job { background: var(--accent); }
 .map-pin-warehouse { background: var(--brand-blue); color: #fff; }
 .map-pin-home { background: var(--brand-anthracite); color: #fff; }
+.map-pin-selected { border-color: var(--brand-anthracite); box-shadow: 0 0 0 4px var(--accent-soft), 0 2px 8px rgb(0 0 0 / 45%); }
+
+/* Projects: the list on the left, the map on the right. */
+.projects-board { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: 1rem; align-items: start; }
+@media (max-width: 1000px) { .projects-board { grid-template-columns: minmax(0, 1fr); } }
+.projects-map { position: sticky; top: 1rem; display: flex; flex-direction: column; gap: 0.4rem; }
+.map-fill { height: min(70vh, 640px); }
+.projects-foot { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-top: 0.6rem; }
+.table tr.selected td { background: var(--accent-soft); }
+.table tr.selected td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.row-link { font: inherit; font-weight: 600; color: var(--text); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+.row-link:hover, .row-link:focus-visible { text-decoration: underline; }
 
 /* ------------------------------------------------------------ jobs */
 .status-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem; padding: 0.75rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }

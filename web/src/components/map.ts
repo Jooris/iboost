@@ -4,6 +4,12 @@ export interface MapMarker {
   position: LatLng;
   label?: string;
   kind?: 'job' | 'home' | 'warehouse' | 'pin';
+  /** Reported by MapView's onMarkerClick. */
+  id?: string;
+  /** Drawn larger and outlined: the one picked in a list next to the map. */
+  selected?: boolean;
+  /** Shown on hover. */
+  title?: string;
 }
 
 /** A link that opens turn-by-turn navigation on the phone. */
