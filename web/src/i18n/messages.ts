@@ -16,6 +16,11 @@ const en = {
   'nav.jobs': 'Jobs',
   'nav.planning': 'Planning',
   'nav.myDay': 'My day',
+  'nav.review': 'Review',
+  'nav.main': 'Menu',
+  'nav.menu': 'Open or close the menu',
+  'review.title': 'Review',
+  'review.comingSoon': 'Here the office reviews finished work. This page is coming soon.',
 
   'error.generic': 'Something went wrong. Please try again.',
   'error.network': 'No connection with the server. Check your internet connection.',
@@ -447,9 +452,14 @@ const nl: Record<MessageKey, string> = {
   'theme.toggle': 'Wissel tussen licht en donker',
 
   'nav.projects': 'Projecten',
-  'nav.jobs': 'Opdrachten',
+  'nav.jobs': 'Taken',
   'nav.planning': 'Planning',
   'nav.myDay': 'Mijn dag',
+  'nav.review': 'Controle',
+  'nav.main': 'Menu',
+  'nav.menu': 'Menu openen of sluiten',
+  'review.title': 'Controle',
+  'review.comingSoon': 'Hier controleert kantoor het uitgevoerde werk. Deze pagina volgt binnenkort.',
 
   'error.generic': 'Er ging iets mis. Probeer het opnieuw.',
   'error.network': 'Geen verbinding met de server. Controleer je internetverbinding.',
@@ -538,7 +548,7 @@ const nl: Record<MessageKey, string> = {
   'ads.removeConfirm': 'Deze reclame laten weghalen? Werk dat nog niet begonnen is, wordt geannuleerd.',
   'ads.history': 'Alle werk',
 
-  'jobs.title': 'Opdrachten',
+  'jobs.title': 'Taken',
   'jobs.none': 'Geen opdrachten.',
   'jobs.filter.open': 'Open',
   'jobs.filter.toPlan': 'In te plannen',
@@ -882,6 +892,11 @@ const fr: Record<MessageKey, string> = {
   'nav.jobs': 'Missions',
   'nav.planning': 'Planning',
   'nav.myDay': 'Ma journée',
+  'nav.review': 'Contrôle',
+  'nav.main': 'Menu',
+  'nav.menu': 'Ouvrir ou fermer le menu',
+  'review.title': 'Contrôle',
+  'review.comingSoon': 'Ici, le bureau contrôle le travail effectué. Cette page arrive bientôt.',
 
   'error.generic': 'Une erreur est survenue. Veuillez réessayer.',
   'error.network': 'Pas de connexion avec le serveur. Vérifiez votre connexion internet.',

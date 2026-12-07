@@ -1,0 +1,72 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
+import { describe, expect, it } from 'vitest';
+import { useAuth } from '../auth/auth-context';
+import { Layout } from '../components/Layout';
+import { fakeApi, renderApp } from './render';
+
+const person = (role: string) => ({ id: 'me', email: 'me@immoboost.be', firstName: 'Sam', lastName: 'Peeters', role, locale: 'nl', immoCompanyId: null });
+
+/** As in the app, where the layout renders once the user is known. */
+function SignedIn({ children }: { children: ReactNode }) {
+  return useAuth().user ? children : null;
+}
+
+const linksIn = (nav: HTMLElement) => within(nav).getAllByRole('link').map((a) => a.textContent);
+
+async function renderAs(role: string, path = '/') {
+  fakeApi({ 'GET /api/auth/me': [200, person(role)], 'POST /api/auth/sign-out': [204, null] });
+  renderApp(<SignedIn><Layout /></SignedIn>, { path, routes: [['/sign-in', <p key="sign-in">sign-in page</p>]] });
+  return screen.findByRole('navigation', { name: 'Menu' });
+}
+
+describe('sidebar', () => {
+  it('shows an immo agent their projects, and no administration', async () => {
+    expect(linksIn(await renderAs('IMMO_AGENT'))).toEqual(['🏠Projecten']);
+    expect(screen.queryByRole('navigation', { name: 'Beheer' })).not.toBeInTheDocument();
+  });
+
+  it('shows an installer their day', async () => {
+    expect(linksIn(await renderAs('INSTALLER'))).toEqual(['📅Mijn dag']);
+    expect(screen.queryByRole('navigation', { name: 'Beheer' })).not.toBeInTheDocument();
+  });
+
+  it('shows the office planning, review, jobs and projects, with the administration sections they may use', async () => {
+    const nav = await renderAs('PLANNER');
+    expect(within(nav).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/planning', '/review', '/jobs', '/projects']);
+    const admin = screen.getByRole('navigation', { name: 'Beheer' });
+    expect(linksIn(admin)).toEqual(['Werkuren', 'Voorraad']);
+    expect(within(admin).getByRole('link', { name: 'Werkuren' })).toHaveAttribute('href', '/admin/schedules');
+  });
+
+  it('gives an immo company admin their administration sections', async () => {
+    await renderAs('IMMO_ADMIN');
+    expect(linksIn(screen.getByRole('navigation', { name: 'Beheer' }))).toEqual(['Gebruikers', 'Immokantoren']);
+  });
+
+  it('marks the page that is open', async () => {
+    const nav = await renderAs('ADMIN', '/jobs');
+    expect(within(nav).getByRole('link', { name: 'Taken' })).toHaveClass('active');
+    expect(within(nav).getByRole('link', { name: 'Planning' })).not.toHaveClass('active');
+  });
+
+  it('shows who is signed in, and signs them out', async () => {
+    await renderAs('PLANNER');
+    expect(screen.getByText('Sam Peeters')).toBeInTheDocument();
+    expect(screen.getByText('Planner')).toBeInTheDocument();
+    expect(screen.getByLabelText('Taal')).toHaveValue('nl');
+    await userEvent.click(screen.getByRole('button', { name: 'Afmelden' }));
+    expect(await screen.findByText('sign-in page')).toBeInTheDocument();
+  });
+
+  it('opens and closes the menu with its button', async () => {
+    await renderAs('INSTALLER');
+    const button = screen.getByRole('button', { name: 'Menu openen of sluiten' });
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.keyboard('{Escape}');
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
+});
