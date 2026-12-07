@@ -69,6 +69,22 @@ export function StatusBadge({ row }: { row: ConfigRow | undefined }) {
   );
 }
 
+/** A fixed state that is not a configured status (active, inactive, waiting), in the shape of StatusBadge. */
+export function Chip({ tone, children }: { tone: 'on' | 'off' | 'wait'; children: ReactNode }) {
+  return (
+    <span className={`badge badge-${tone}`}>
+      <i className="badge-dot" aria-hidden="true" />
+      {children}
+    </span>
+  );
+}
+
+/** The chip beside the name of something that is switched off. */
+export function Inactive() {
+  const { t } = useI18n();
+  return <Chip tone="off">{t('common.inactive')}</Chip>;
+}
+
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="empty">{children}</p>;
 }

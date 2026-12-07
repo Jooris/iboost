@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { api } from '../../api/client';
 import type { Absence, FullConfig, ScheduleRow } from '../../api/types';
 import { SelectInput, TextInput } from '../../components/form';
-import { Button, Empty, ErrorMessage, Loading } from '../../components/ui';
+import { Button, Card, Empty, ErrorMessage, Loading } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n-context';
 import type { MessageKey } from '../../i18n/messages';
 import { fullName, useInstallers } from './admin-shared';
@@ -30,7 +30,7 @@ export function SchedulesAdmin() {
         <Empty>{t('schedules.noInstallers')}</Empty>
       ) : (
         <>
-          <div className="toolbar">
+          <div className="toolbar filters">
             <SelectInput label={t('fleet.installer')} value={installerId} onChange={setPicked} required options={active.map((u) => ({ value: u.id, label: fullName(u) }))} />
           </div>
           {installerId && <WeekSchedule key={`w-${installerId}`} installerId={installerId} />}
@@ -64,15 +64,14 @@ function WeekSchedule({ installerId }: { installerId: string }) {
 
   if (schedule.isPending) return <Loading />;
   return (
+    <Card className="stack" title={t('schedules.week')} subtitle={rows.length === 0 ? t('schedules.defaultHours', { start, end, days: workingDays.map((d) => t(`weekday.${d}` as MessageKey)).join(', ') }) : undefined}>
     <form
-      className="card stack"
+      className="stack"
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate();
       }}
     >
-      <h2>{t('schedules.week')}</h2>
-      {rows.length === 0 && <p className="muted">{t('schedules.defaultHours', { start, end, days: workingDays.map((d) => t(`weekday.${d}` as MessageKey)).join(', ') })}</p>}
       <div className="week">
         {WEEKDAYS.map((d) => (
           <div key={d} className="week-day">
@@ -83,7 +82,7 @@ function WeekSchedule({ installerId }: { installerId: string }) {
                   <input type="time" value={r.startTime} onChange={(e) => setRow(i, { startTime: e.target.value })} required aria-label={t('schedules.from')} />
                   –
                   <input type="time" value={r.endTime} onChange={(e) => setRow(i, { endTime: e.target.value })} required aria-label={t('schedules.until')} />
-                  <button type="button" className="btn btn-link" aria-label={t('common.remove')} onClick={() => edit(rows.filter((_, j) => j !== i))}>
+                  <button type="button" className="icon-button" aria-label={t('common.remove')} onClick={() => edit(rows.filter((_, j) => j !== i))}>
                     ×
                   </button>
                 </div>
@@ -104,6 +103,7 @@ function WeekSchedule({ installerId }: { installerId: string }) {
         </Button>
       </div>
     </form>
+    </Card>
   );
 }
 
@@ -128,9 +128,7 @@ function Absences({ installerId }: { installerId: string }) {
   const remove = useMutation({ mutationFn: (a: Absence) => api.delete(`/installers/${installerId}/absences/${a.id}`), onSuccess: refresh });
 
   return (
-    <div className="card stack">
-      <h2>{t('schedules.absences')}</h2>
-      <p className="muted">{t('schedules.absencesAbout')}</p>
+    <Card className="stack" title={t('schedules.absences')} subtitle={t('schedules.absencesAbout')}>
       {absences.isPending ? (
         <Loading />
       ) : (absences.data ?? []).length === 0 ? (
@@ -170,6 +168,6 @@ function Absences({ installerId }: { installerId: string }) {
         </Button>
       </form>
       <ErrorMessage error={absences.error ?? add.error ?? remove.error} />
-    </div>
+    </Card>
   );
 }

@@ -5,7 +5,7 @@ import { api, ApiError } from '../../api/client';
 import type { ConfigListRow, FullConfig, Holiday, Labels, ListName, Role, Transition } from '../../api/types';
 import { Checkbox, CheckboxGroup, LabelsInput, NumberInput, SelectInput, TextInput } from '../../components/form';
 import { emptyLabels, useFormState } from '../../components/form-state';
-import { Button, Dialog, Empty, ErrorMessage, Loading, StatusBadge } from '../../components/ui';
+import { Button, Card, Chip, Dialog, Empty, ErrorMessage, Field, Loading, StatusBadge } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n-context';
 import type { MessageKey } from '../../i18n/messages';
 
@@ -78,10 +78,10 @@ export function ListsAdmin() {
           {t('common.add')}
         </Button>
       </div>
-      <div className="toolbar">
+      <div className="toolbar filters">
         <SelectInput label={t('lists.list')} value={def.name} onChange={(v) => v && navigate(`/admin/lists/${v}`)} required options={LISTS.map((l) => ({ value: l.name, label: t(`list.${l.name}` as MessageKey) }))} />
+        <p className="muted toolbar-note">{t(`list.${def.name}.about` as MessageKey)}</p>
       </div>
-      <p className="muted">{t(`list.${def.name}.about` as MessageKey)}</p>
       <ErrorMessage error={config.error} />
       {remove.error instanceof ApiError && remove.error.status === 409 && remove.error.messages.some((m) => m.includes('in use')) ? <p className="alert alert-warning">{t('lists.inUse')}</p> : <ErrorMessage error={remove.error} />}
       {config.isPending ? (
@@ -106,7 +106,7 @@ export function ListsAdmin() {
               {rows.map((r) => (
                 <tr key={r.id} className={r.active ? '' : 'inactive'}>
                   <td>
-                    <button type="button" className="btn btn-link" onClick={() => setEditing(r)}>
+                    <button type="button" className="row-link" onClick={() => setEditing(r)}>
                       {def.fields.some((f) => f.kind === 'color') ? <StatusBadge row={r} /> : label(r.label)}
                     </button>
                   </td>
@@ -116,7 +116,7 @@ export function ListsAdmin() {
                   {def.fields.map((f) => (
                     <td key={f.key}>{show(f, r)}</td>
                   ))}
-                  <td>{r.active ? t('common.active') : t('common.inactive')}</td>
+                  <td>{r.active ? <Chip tone="on">{t('common.active')}</Chip> : <Chip tone="off">{t('common.inactive')}</Chip>}</td>
                   <td className="num">
                     <Button variant="link" onClick={() => confirm(t('lists.confirmDelete', { name: label(r.label) })) && remove.mutate(r)}>
                       {t('common.remove')}
@@ -184,11 +184,10 @@ function ListRowDialog({ list, fields, row, nextOrder, onClose, onSaved }: { lis
           if (f.kind === 'int') return <NumberInput key={f.key} label={t(f.label)} value={value as number | null} onChange={(v) => setField(f.key, v === null && !f.nullable ? undefined : v)} required={f.required} min={f.min} hint={hint} />;
           if (f.kind === 'enum') return <SelectInput key={f.key} label={t(f.label)} value={value as string} onChange={(v) => setField(f.key, v)} required options={f.options.map((o) => ({ value: o, label: t(`${f.prefix}${o}` as MessageKey) }))} hint={hint} />;
           return (
-            <div key={f.key} className="row">
-              <label className="field">
-                <span className="field-label">{t(f.label)}</span>
+            <div key={f.key} className="row align-end">
+              <Field label={t(f.label)}>
                 <input type="color" className="color" value={(value as string) || '#64748b'} onChange={(e) => setField(f.key, e.target.value)} />
-              </label>
+              </Field>
               {typeof value === 'string' && (
                 <Button variant="link" onClick={() => setField(f.key, null)}>
                   {t('lists.noColor')}
@@ -231,12 +230,14 @@ export function TransitionsAdmin() {
   return (
     <section>
       <div className="page-header">
-        <h1>{t('admin.transitions')}</h1>
+        <div>
+          <h1>{t('admin.transitions')}</h1>
+          <p className="muted">{t('transitions.about')}</p>
+        </div>
         <Button variant="primary" onClick={() => setEditing('new')}>
           {t('common.add')}
         </Button>
       </div>
-      <p className="muted">{t('transitions.about')}</p>
       <ErrorMessage error={config.error ?? remove.error} />
       {config.isPending ? (
         <Loading />
@@ -260,7 +261,7 @@ export function TransitionsAdmin() {
                     <StatusBadge row={status(tr.fromStatusId)} />
                   </td>
                   <td>
-                    <button type="button" className="btn btn-link" onClick={() => setEditing(tr)}>
+                    <button type="button" className="row-link" onClick={() => setEditing(tr)}>
                       <StatusBadge row={status(tr.toStatusId)} />
                     </button>
                   </td>
@@ -357,16 +358,20 @@ export function HolidaysAdmin() {
   return (
     <section>
       <div className="page-header">
-        <h1>{t('admin.holidays')}</h1>
+        <div>
+          <h1>{t('admin.holidays')}</h1>
+          <p className="muted">{t('holidays.about')}</p>
+        </div>
         <Button variant="primary" onClick={() => setAdding(true)}>
           {t('common.add')}
         </Button>
       </div>
-      <p className="muted">{t('holidays.about')}</p>
       <div className="toolbar">
-        <Button onClick={() => setYear(year - 1)}>‹</Button>
-        <strong>{year}</strong>
-        <Button onClick={() => setYear(year + 1)}>›</Button>
+        <div className="date-nav">
+          <Button variant="ghost" onClick={() => setYear(year - 1)}>‹</Button>
+          <strong className="date-nav-label">{year}</strong>
+          <Button variant="ghost" onClick={() => setYear(year + 1)}>›</Button>
+        </div>
       </div>
       <ErrorMessage error={config.error ?? remove.error} />
       {rows.length === 0 ? (
@@ -451,11 +456,11 @@ export function SettingsAdmin() {
         <h1>{t('admin.settings')}</h1>
       </div>
       <ErrorMessage error={config.error} />
-      <div className="settings">
+      <Card className="settings">
         {SETTINGS.map((s) => (
           <SettingRow key={s.key} setting={s} value={config.data?.settings[s.key]} />
         ))}
-      </div>
+      </Card>
     </section>
   );
 }
@@ -526,7 +531,7 @@ function SettingRow({ setting, value }: { setting: (typeof SETTINGS)[number]; va
   }
   return (
     <form
-      className="setting card"
+      className="setting"
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate();

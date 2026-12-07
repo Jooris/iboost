@@ -8,7 +8,7 @@ import { Checkbox, NumberInput, SelectInput, TextInput } from '../../components/
 import { useFormState } from '../../components/form-state';
 import type { MapMarker } from '../../components/map';
 import { MapView } from '../../components/MapView';
-import { Button, Dialog, Empty, ErrorMessage, Field, Loading } from '../../components/ui';
+import { Button, Card, Dialog, Empty, ErrorMessage, Field, Inactive, Loading } from '../../components/ui';
 import { formatAddress } from '../../format';
 import { useI18n } from '../../i18n/i18n-context';
 import { fullName, useInstallers } from './admin-shared';
@@ -41,10 +41,7 @@ export function FleetAdmin() {
       </div>
       {markers.length > 0 && <MapView markers={markers} className="map-small" />}
 
-      <div className="page-header">
-        <h2>{t('fleet.warehouses')}</h2>
-        <Button onClick={() => setWarehouse('new')}>{t('common.add')}</Button>
-      </div>
+      <Card title={t('fleet.warehouses')} actions={<Button className="small" onClick={() => setWarehouse('new')}>{t('common.add')}</Button>}>
       <ErrorMessage error={warehouses.error} />
       {warehouses.isPending ? (
         <Loading />
@@ -57,24 +54,22 @@ export function FleetAdmin() {
               {(warehouses.data ?? []).map((w) => (
                 <tr key={w.id} className={w.active ? '' : 'inactive'}>
                   <td>
-                    <button type="button" className="btn btn-link" onClick={() => setWarehouse(w)}>
+                    <button type="button" className="row-link" onClick={() => setWarehouse(w)}>
                       {w.name}
                     </button>
+                    {!w.active && <Inactive />}
                   </td>
                   <td>{formatAddress(w)}</td>
-                  <td>{w.location ? '' : t('fleet.noLocation')}</td>
+                  <td>{w.location ? '' : <span className="badge badge-warning">{t('fleet.noLocation')}</span>}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+      </Card>
 
-      <div className="page-header">
-        <h2>{t('fleet.vans')}</h2>
-        <Button onClick={() => setVan('new')}>{t('common.add')}</Button>
-      </div>
-      <p className="muted">{t('fleet.vansAbout')}</p>
+      <Card title={t('fleet.vans')} subtitle={t('fleet.vansAbout')} actions={<Button className="small" onClick={() => setVan('new')}>{t('common.add')}</Button>}>
       <ErrorMessage error={vans.error} />
       {vans.isPending ? (
         <Loading />
@@ -97,10 +92,11 @@ export function FleetAdmin() {
                 return (
                   <tr key={v.id} className={v.active ? '' : 'inactive'}>
                     <td>
-                      <button type="button" className="btn btn-link" onClick={() => setVan(v)}>
+                      <button type="button" className="row-link" onClick={() => setVan(v)}>
                         {v.licensePlate}
                       </button>{' '}
                       {v.name && <span className="muted">{v.name}</span>}
+                      {!v.active && <Inactive />}
                     </td>
                     <td>{u ? fullName(u) : <span className="muted">{t('fleet.noInstaller')}</span>}</td>
                     <td>
@@ -116,6 +112,7 @@ export function FleetAdmin() {
           </table>
         </div>
       )}
+      </Card>
 
       {warehouse && <WarehouseDialog warehouse={warehouse === 'new' ? null : warehouse} onClose={() => setWarehouse(null)} onSaved={saved('warehouses')} />}
       {van && (

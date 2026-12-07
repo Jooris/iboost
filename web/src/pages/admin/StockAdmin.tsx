@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { api } from '../../api/client';
 import type { CatalogItem, StockLevel, StockLocation, StockMovement } from '../../api/types';
 import { NumberInput, SelectInput, TextInput } from '../../components/form';
-import { Button, Dialog, Empty, ErrorMessage, Loading } from '../../components/ui';
+import { Button, Card, Dialog, Empty, ErrorMessage, Loading } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n-context';
 
 const PAGE = 50;
@@ -64,7 +64,7 @@ export function StockAdmin() {
         <Empty>{t('stock.noLocations')}</Empty>
       ) : (
         <>
-          <div className="toolbar">
+          <div className="toolbar filters">
             <SelectInput
               label={t('stock.location')}
               value={locationId}
@@ -80,7 +80,7 @@ export function StockAdmin() {
             </label>
           </div>
 
-          <h2>{t('stock.levels')}</h2>
+          <Card title={t('stock.levels')}>
           <ErrorMessage error={levels.error} />
           {levels.isPending ? (
             <Loading />
@@ -118,8 +118,9 @@ export function StockAdmin() {
               </table>
             </div>
           )}
+          </Card>
 
-          <h2>{t('stock.movements')}</h2>
+          <Card title={t('stock.movements')}>
           <ErrorMessage error={movements.error} />
           {movements.isPending ? (
             <Loading />
@@ -158,10 +159,13 @@ export function StockAdmin() {
               </table>
             </div>
           )}
-          <div className="actions">
-            {before.length > 0 && <Button onClick={() => setBefore(before.slice(0, -1))}>‹ {t('stock.newer')}</Button>}
-            {movements.data?.length === PAGE && <Button onClick={() => setBefore([...before, movements.data!.at(-1)!.id])}>{t('stock.older')} ›</Button>}
-          </div>
+          {(before.length > 0 || movements.data?.length === PAGE) && (
+            <div className="actions card-foot">
+              {before.length > 0 && <Button className="small" onClick={() => setBefore(before.slice(0, -1))}>‹ {t('stock.newer')}</Button>}
+              {movements.data?.length === PAGE && <Button className="small" onClick={() => setBefore([...before, movements.data!.at(-1)!.id])}>{t('stock.older')} ›</Button>}
+            </div>
+          )}
+          </Card>
         </>
       )}
 
