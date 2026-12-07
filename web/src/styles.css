@@ -388,6 +388,55 @@ input.narrow { width: 7rem; }
 .tl-flow .tl-item { position: static; height: auto; min-height: var(--h); transform: none; overflow: visible; font-size: 0.9rem; }
 .tl-flow .tl-drive { min-height: 0; padding: 0.25rem 0.6rem; }
 
+.tl-selectable { cursor: pointer; }
+.tl-blk.selected { box-shadow: 0 0 0 2px var(--accent), var(--shadow-lg); z-index: 3; }
+.tl-open { font: inherit; font-weight: 700; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+.tl-open:hover { text-decoration: underline; }
+
+/* page:mockup-planning-agenda, week: a row per installer, a column per day. */
+.week-grid { display: grid; min-width: min-content; }
+.week-row { display: contents; }
+.week-hd { padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); background: var(--surface-2); font-weight: 600; font-size: 0.85rem; }
+.week-hd.today { background: var(--accent-soft); }
+.week-corner { border-left: 0; display: flex; align-items: flex-end; }
+.week-day-link { font: inherit; color: var(--text); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; display: flex; flex-direction: column; }
+.week-day-link:hover .week-dayname { text-decoration: underline; }
+.week-dayname { text-transform: capitalize; }
+.week-day-link small { color: var(--muted); font-weight: 400; }
+.week-inst { display: flex; gap: 0.6rem; align-items: center; padding: 0.75rem; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+.week-inst .avatar { width: 34px; height: 34px; font-size: 0.85rem; }
+.week-cell { border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 0.4rem; min-height: 6.5rem; }
+.week-cell.today { background: color-mix(in srgb, var(--accent-soft) 50%, transparent); }
+.week-cell.empty { display: grid; place-items: center; }
+.week-plan {
+  font: inherit; font-size: 0.82rem; color: var(--text); width: 100%; height: 100%; text-align: left; cursor: pointer;
+  display: flex; flex-direction: column; gap: 0.25rem; align-items: flex-start;
+  background: var(--surface); border: 1px solid var(--line); border-left: 4px solid #6cc04a; border-radius: 10px; padding: 0.45rem 0.55rem;
+}
+.week-plan.draft { border-style: dashed; border-left: 4px solid #e0a020; }
+.week-plan:hover, .week-plan:focus-visible { border-color: var(--line-strong); box-shadow: var(--shadow); }
+.week-plan .badge { font-size: 0.68rem; padding: 0 0.4rem; }
+.week-warn { color: var(--danger); font-weight: 600; font-size: 0.75rem; }
+
+/* The visit picked in the timeline, on the right. */
+.stop-panel {
+  position: fixed; top: 0; right: 0; bottom: 0; width: min(400px, 100%); z-index: 1500; overflow-y: auto;
+  background: var(--surface); color: var(--text); border-left: 1px solid var(--line); box-shadow: var(--shadow-lg);
+  padding: 1.1rem 1.2rem; display: flex; flex-direction: column; gap: 0.75rem;
+}
+.stop-panel-head { display: flex; justify-content: space-between; gap: 0.5rem; align-items: flex-start; }
+.stop-panel-head h2 { margin: 0.15rem 0; font-size: 1.15rem; }
+.stop-panel-map { height: 170px; flex: none; }
+.stop-panel h3 { margin: 0.25rem 0 0; font-size: 0.95rem; }
+.stop-facts { display: grid; grid-template-columns: auto 1fr; gap: 0.4rem 0.9rem; margin: 0; font-size: 0.88rem; }
+.stop-facts dt { color: var(--muted); }
+.stop-facts dd { margin: 0; }
+.stop-jobs { gap: 0.6rem; }
+.stop-job { background: var(--surface-2); border-radius: 12px; padding: 0.65rem 0.75rem; display: flex; flex-direction: column; gap: 0.3rem; }
+.stop-job-top { display: flex; justify-content: space-between; gap: 0.5rem; align-items: center; }
+.stop-job p { margin: 0; }
+.stop-items { margin: 0.15rem 0 0; padding-left: 1.1rem; }
+
 .my-day { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 0.75rem; }
 .day-switcher { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .day-switcher h1 { text-align: center; flex: 1; font-size: 1.3rem; text-transform: capitalize; }

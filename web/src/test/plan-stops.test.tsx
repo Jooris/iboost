@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { DayPlan, JobDetail } from '../api/types';
 import { lateJobs, overrun, stones } from '../components/plan';
-import { addDays, today } from '../dates';
+import { addDays, isoWeek, mondayOf, today } from '../dates';
 import { PlanningPage } from '../pages/PlanningPage';
 import { PlanStops } from '../components/PlanStops';
 import { messages } from '../i18n/messages';
@@ -58,6 +58,15 @@ describe('translations', () => {
   });
 });
 
+describe('dates', () => {
+  it('numbers the weeks as ISO 8601 does', () => {
+    expect(isoWeek('2026-12-07')).toBe(50);
+    expect(isoWeek('2026-01-01')).toBe(1); // a Thursday
+    expect(isoWeek('2027-01-01')).toBe(53); // a Friday: still the last week of 2026
+    expect(isoWeek('2024-12-30')).toBe(1); // Monday of week 1 of 2025
+  });
+});
+
 describe('planning helpers', () => {
   it('flags late jobs, a too long day and counts the stones of the jobs', () => {
     const late = { ...plan, date: '2026-12-11' };
@@ -109,6 +118,85 @@ describe('planning page', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Publiceren' }));
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/day-plans/p1/publish')).toBe(true));
+  });
+
+  const config = { lists: { 'item-categories': [{ id: 'cat', code: 'FOUNDATION', label: { nl: 'Fundering', fr: 'F', en: 'F' }, sortOrder: 0, active: true }] }, settings: {} };
+  const onDay = (p: DayPlan, day: string, extra: Partial<DayPlan> = {}): DayPlan => ({
+    ...p,
+    ...extra,
+    date: day,
+    stops: p.stops.map((s) => ({ ...s, plannedArrival: s.plannedArrival.replace('2026-12-08', day), plannedDeparture: s.plannedDeparture.replace('2026-12-08', day) })),
+  });
+
+  it('shows the week per installer and day, and opens the day on a click', async () => {
+    const monday = mondayOf(today());
+    const wednesday = addDays(monday, 2);
+    const calls = fakeApi({
+      'GET /api/auth/me': [401, {}],
+      'GET /api/config': [200, config],
+      'GET /api/items': [200, [{ id: 'b', sku: 'BLOCK', name: 'Betonblok' }]],
+      'GET /api/day-plans': [200, [onDay(plan, monday), onDay(plan, wednesday, { id: 'p2', status: 'DRAFT', installerId: 'i2', installerName: 'An Peeters' })]],
+      'GET /api/jobs': [200, { items: [], nextCursor: null }],
+      'GET /api/jobs/j1': [200, { id: 'j1', items: [{ itemId: 'b', sku: 'BLOCK', name: 'Betonblok', kind: 'MATERIAL', direction: 'OUT', quantity: 3 }], photos: [], history: [] }],
+      'GET /api/installers/i1/work-schedule': [200, []],
+      'GET /api/installers/i2/work-schedule': [200, []],
+    });
+    renderApp(<PlanningPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Week' }));
+
+    const grid = await screen.findByRole('table', { name: 'Week per plaatser' });
+    expect(within(grid).getByText('Tom Claes')).toBeInTheDocument();
+    expect(within(grid).getByText('An Peeters')).toBeInTheDocument();
+    expect(within(grid).getByText('Gepubliceerd')).toBeInTheDocument();
+    expect(within(grid).getByText('Concept')).toBeInTheDocument();
+    expect(within(grid).getAllByText(/1 stops/)).toHaveLength(2);
+    expect(await within(grid).findAllByText(/3 stenen/)).toHaveLength(2);
+    expect(within(grid).getAllByRole('columnheader')).toHaveLength(6); // installer + Monday to Friday
+    expect(screen.getByText(new RegExp(`Week ${isoWeek(monday)}`))).toBeInTheDocument();
+
+    await userEvent.click(within(grid).getByRole('button', { name: /Dag van An Peeters op/ }));
+    // The fake answers every range with both plans; what matters is the timeline being back, for that day.
+    expect((await screen.findAllByRole('button', { name: 'Kerkstraat 1, 9000 Gent' })).length).toBeGreaterThan(0);
+    expect(screen.getByText(/📅/).textContent).toContain(new Intl.DateTimeFormat('nl-BE', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${wednesday}T00:00:00Z`)));
+    expect(screen.queryByRole('table', { name: 'Week per plaatser' })).not.toBeInTheDocument();
+    expect(calls.filter((c) => c.path === '/api/day-plans').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('opens the details of a visit in a side panel', async () => {
+    const day = today();
+    fakeApi({
+      'GET /api/auth/me': [401, {}],
+      'GET /api/config': [
+        200,
+        {
+          lists: {
+            'job-types': [{ id: 't1', code: 'INSTALL', label: { nl: 'Bord plaatsen', fr: 'P', en: 'P' }, sortOrder: 0, active: true, effect: 'INSTALL' }],
+            'job-statuses': [{ id: 'st1', code: 'PLANNED', label: { nl: 'Ingepland', fr: 'P', en: 'P' }, sortOrder: 0, active: true, color: '#00f' }],
+          },
+          settings: {},
+        },
+      ],
+      'GET /api/day-plans': [200, [onDay(plan, day)]],
+      'GET /api/jobs': [200, { items: [], nextCursor: null }],
+      'GET /api/jobs/j1': [200, { id: 'j1', items: [{ itemId: 'b', sku: 'BLOCK', name: 'Betonblok', kind: 'MATERIAL', direction: 'OUT', quantity: 4 }, { itemId: 'p', sku: 'P', name: 'Paneel', kind: 'MATERIAL', direction: 'IN', quantity: 1 }], photos: [], history: [] }],
+      'GET /api/installers/i1/work-schedule': [200, []],
+    });
+    renderApp(<PlanningPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Kerkstraat 1, 9000 Gent' }));
+
+    const panel = screen.getByRole('complementary', { name: 'Bezoek' });
+    expect(within(panel).getByRole('heading', { name: 'Kerkstraat 1, 9000 Gent' })).toBeInTheDocument();
+    expect(within(panel).getByText('Immo A')).toBeInTheDocument();
+    expect(within(panel).getByText('Bord plaatsen')).toBeInTheDocument();
+    expect(within(panel).getByText('Ingepland')).toBeInTheDocument();
+    expect(within(panel).getByText(/08:45 – 09:30 \(45 min\)/)).toBeInTheDocument();
+    expect(await within(panel).findByText('Meenemen: 4 × Betonblok')).toBeInTheDocument();
+    expect(within(panel).getByText('Terugbrengen: 1 × Paneel')).toBeInTheDocument();
+    expect(within(panel).getByRole('link', { name: 'Taak openen' })).toHaveAttribute('href', '/jobs/j1');
+    expect(within(panel).getByRole('link', { name: 'Project openen' })).toHaveAttribute('href', '/projects/pr1');
+
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('complementary', { name: 'Bezoek' })).not.toBeInTheDocument();
   });
 
   it('makes a planning and lists what could not be planned, with the reason', async () => {

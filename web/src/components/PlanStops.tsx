@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, MouseEvent } from 'react';
 import { Link } from 'react-router';
 import { useConfig } from '../api/config';
 import type { DayPlan, PlanStop } from '../api/types';
@@ -21,13 +21,17 @@ type Props = {
   /** Stack the blocks one under the other (on a tablet), instead of placing them on the clock. */
   flow?: boolean;
   showNavigation?: boolean;
+  /** Makes the visits clickable: a click (or Enter) reports the stop. */
+  onSelect?: (stop: PlanStop) => void;
+  /** The stop to show as selected. */
+  selectedId?: string | null;
 };
 
 /**
  * A day plan as a timeline: leaving home, the drives between stops, the warehouse stop with what to load,
  * the visits with their jobs, and back home. Each block sits at its planned time and is as tall as it lasts.
  */
-export function PlanStops({ plan, start, end, scale = 1.3, flow, showNavigation }: Props) {
+export function PlanStops({ plan, start, end, scale = 1.3, flow, showNavigation, onSelect, selectedId }: Props) {
   const { t, label, time } = useI18n();
   const config = useConfig();
   const span = timeWindow([plan]);
@@ -99,13 +103,33 @@ export function PlanStops({ plan, start, end, scale = 1.3, flow, showNavigation 
           ];
         }
 
+        // A click on a link inside the block follows the link; anywhere else it selects the visit.
+        // The address is the button (for the keyboard and screen readers).
+        const select = onSelect && {
+          onClick: (e: MouseEvent<HTMLLIElement>) => {
+            if (!(e.target as HTMLElement).closest('a, button')) onSelect(stop);
+          },
+        };
+        const address = stop.project ? formatAddress(stop.project) : '';
         return [
           drive,
-          <li key={stop.id} className={`tl-item tl-blk eff-${effectOf(stop).toLowerCase()}`} style={place(arrival, departure, 34)} tabIndex={0}>
+          <li
+            key={stop.id}
+            className={`tl-item tl-blk eff-${effectOf(stop).toLowerCase()}${onSelect ? ' tl-selectable' : ''}${selectedId === stop.id ? ' selected' : ''}`}
+            style={place(arrival, departure, 34)}
+            tabIndex={0}
+            {...select}
+          >
             {when}
             {stop.project && (
               <>
-                <strong>{formatAddress(stop.project)}</strong>
+                {onSelect ? (
+                  <button type="button" className="tl-open" aria-pressed={selectedId === stop.id} title={t('plan.stop.open', { address })} onClick={() => onSelect(stop)}>
+                    {address}
+                  </button>
+                ) : (
+                  <strong>{address}</strong>
+                )}
                 {stop.project.immoCompany && <span className="tl-sub">{stop.project.immoCompany}</span>}
               </>
             )}
