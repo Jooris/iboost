@@ -5,7 +5,7 @@ import type { DayPlan, PlanStop } from '../api/types';
 import { formatAddress } from '../format';
 import { useI18n } from '../i18n/i18n-context';
 import { navigationUrl } from './map';
-import { minuteOfDay, timeWindow } from './plan';
+import { loadLine, minuteOfDay, timeWindow } from './plan';
 import { StatusBadge } from './ui';
 
 /** Drives shorter than this are not drawn: they would be a sliver. */
@@ -83,7 +83,7 @@ export function PlanStops({ plan, start, end, scale = 1.3, flow, showNavigation,
         );
 
         if (stop.type === 'WAREHOUSE') {
-          const loads = stop.loads.map((l) => `${l.quantity > 0 ? t('plan.load') : t('plan.unload')} ${Math.abs(l.quantity)} ${l.unit} ${l.name}`);
+          const loads = stop.loads.map((l) => loadLine(t, l));
           return [
             drive,
             <li key={stop.id} className="tl-item tl-blk tl-depot" style={place(arrival, departure, 30)} tabIndex={0} title={loads.join('\n')}>

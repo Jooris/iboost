@@ -15,6 +15,9 @@ export interface MapMarker {
 /** A link that opens turn-by-turn navigation on the phone. */
 export const navigationUrl = (p: LatLng) => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
 
+/** The same, in Waze. */
+export const wazeUrl = (p: LatLng) => `https://waze.com/ul?ll=${p.lat},${p.lng}&navigate=yes`;
+
 /** Map markers and route line of a day plan. */
 export function planGeometry(plan: DayPlan): { markers: MapMarker[]; route: LatLng[] } {
   const markers: MapMarker[] = [];

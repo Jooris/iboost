@@ -1,4 +1,5 @@
 import type { DayPlan, JobDetail, PlanStop, ScheduleRow } from '../api/types';
+import type { MessageKey } from '../i18n/messages';
 
 /** Minutes since midnight of a moment, in the browser's time zone (as useI18n().time shows it). */
 export function minuteOfDay(iso: string): number {
@@ -78,4 +79,9 @@ export function stones(plan: DayPlan, details: Map<string, JobDetail>, stoneItem
     }
   }
   return { out, back, complete };
+}
+
+/** One line of a warehouse stop: "Load 4 st Concrete block" or "Unload 1 st Panel". */
+export function loadLine(t: (key: MessageKey) => string, l: PlanStop['loads'][number]): string {
+  return `${l.quantity > 0 ? t('plan.load') : t('plan.unload')} ${Math.abs(l.quantity)} ${l.unit} ${l.name}`;
 }
