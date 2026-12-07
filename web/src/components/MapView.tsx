@@ -55,7 +55,7 @@ export function MapView({ markers = [], route, onPick, className }: Props) {
       const pin = L.marker([marker.position.lat, marker.position.lng], { icon: icon(marker.kind, marker.label) });
       group.addLayer(pin);
     }
-    if (route && route.length > 1) group.addLayer(L.polyline(route.map((p): L.LatLngTuple => [p.lat, p.lng]), { color: '#15803d', weight: 4, opacity: 0.8 }));
+    if (route && route.length > 1) group.addLayer(L.polyline(route.map((p): L.LatLngTuple => [p.lat, p.lng]), { color: '#8a9a12', weight: 4, opacity: 0.8 }));
     const points = [...markers.map((x) => x.position), ...(route ?? [])];
     if (points.length === 1) m.setView([points[0].lat, points[0].lng], Math.max(m.getZoom(), 15));
     else if (points.length > 1) m.fitBounds(L.latLngBounds(points.map((p): L.LatLngTuple => [p.lat, p.lng])), { padding: [30, 30] });

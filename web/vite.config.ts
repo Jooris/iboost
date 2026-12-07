@@ -13,8 +13,8 @@ export default defineConfig({
         name: 'ImmoBoost',
         short_name: 'ImmoBoost',
         description: 'Advertising at real-estate sites: projects, jobs, planning',
-        theme_color: '#14532d',
-        background_color: '#f6f7f5',
+        theme_color: '#4a4a4c',
+        background_color: '#f6f6f4',
         display: 'standalone',
         start_url: '/',
         icons: [

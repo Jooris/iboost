@@ -5,6 +5,7 @@ import { isImmo } from '../auth/roles';
 import { adminSectionsFor } from '../pages/admin/admin-shared';
 import { useI18n } from '../i18n/i18n-context';
 import type { MessageKey } from '../i18n/messages';
+import { ThemeToggle } from './ThemeToggle';
 
 export function Layout() {
   const user = useUser();
@@ -38,6 +39,8 @@ export function Layout() {
           ))}
         </nav>
         <div className="topbar-end">
+          {/* For now in the top bar; step 2 of the rebuild moves it to the sidebar. */}
+          <ThemeToggle />
           <select aria-label={t('common.language')} value={locale} onChange={(e) => setLocale(e.target.value as Locale)} className="locale">
             <option value="nl">NL</option>
             <option value="fr">FR</option>

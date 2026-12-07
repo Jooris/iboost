@@ -1,9 +1,12 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react';
 import { ApiError } from '../api/client';
 import type { ConfigRow } from '../api/types';
 import { useI18n } from '../i18n/i18n-context';
 
-export function Button({ variant = 'secondary', busy, children, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'danger' | 'link'; busy?: boolean }) {
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'link' | 'ghost';
+
+/** primary: the one main action (lime); secondary: other actions; danger: removes or refuses; link: inline; ghost: quiet, in bars and lists. */
+export function Button({ variant = 'secondary', busy, children, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; busy?: boolean }) {
   return (
     <button type="button" {...props} className={`btn btn-${variant} ${props.className ?? ''}`} disabled={props.disabled || busy} aria-busy={busy || undefined}>
       {children}
@@ -60,6 +63,7 @@ export function StatusBadge({ row }: { row: ConfigRow | undefined }) {
   if (!row) return null;
   return (
     <span className="badge" style={row.color ? { ['--badge' as string]: row.color } : undefined}>
+      <i className="badge-dot" aria-hidden="true" />
       {label(row.label)}
     </span>
   );
@@ -84,5 +88,54 @@ export function Dialog({ title, open, onClose, children }: { title: string; open
         {children}
       </div>
     </div>
+  );
+}
+
+/** A framed panel, with an optional header: title, subtitle and actions on the right. */
+export function Card({ title, subtitle, actions, className, children, ...props }: Omit<HTMLAttributes<HTMLElement>, 'title'> & { title?: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
+  const hasHeader = title != null || subtitle != null || actions != null;
+  return (
+    <section {...props} className={className ? `card ${className}` : 'card'}>
+      {hasHeader && (
+        <header className="card-header">
+          <div>
+            {title != null && <h2 className="card-title">{title}</h2>}
+            {subtitle != null && <p className="card-subtitle">{subtitle}</p>}
+          </div>
+          {actions != null && <div className="card-actions">{actions}</div>}
+        </header>
+      )}
+      {children}
+    </section>
+  );
+}
+
+/**
+ * A key figure: a number with its label and an optional hint and icon.
+ * With onClick it is a button (a filter, say); active marks the chosen one, attention one that needs action.
+ */
+export function Tile({ label, value, hint, icon, active, attention, onClick }: { label: ReactNode; value: ReactNode; hint?: ReactNode; icon?: ReactNode; active?: boolean; attention?: boolean; onClick?: () => void }) {
+  const className = ['tile', active && 'active', attention && 'attention'].filter(Boolean).join(' ');
+  const content = (
+    <>
+      {icon != null && (
+        <span className="tile-icon" aria-hidden="true">
+          {icon}
+        </span>
+      )}
+      <span className="tile-body">
+        <span className="tile-value">{value}</span>
+        <span className="tile-label">{label}</span>
+        {hint != null && <span className="tile-hint">{hint}</span>}
+      </span>
+    </>
+  );
+  return onClick ? (
+    <button type="button" className={className} onClick={onClick} aria-pressed={active ?? false}>
+      {content}
+      <span className="tile-chevron" aria-hidden="true">›</span>
+    </button>
+  ) : (
+    <div className={className}>{content}</div>
   );
 }

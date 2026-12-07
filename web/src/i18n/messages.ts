@@ -8,6 +8,9 @@ const en = {
   'common.more': 'Show more',
   'common.status': 'Status',
   'common.language': 'Language',
+  'theme.light': 'Light version',
+  'theme.dark': 'Dark version',
+  'theme.toggle': 'Switch between light and dark',
 
   'nav.projects': 'Projects',
   'nav.jobs': 'Jobs',
@@ -439,6 +442,9 @@ const nl: Record<MessageKey, string> = {
   'common.more': 'Meer tonen',
   'common.status': 'Status',
   'common.language': 'Taal',
+  'theme.light': 'Lichte versie',
+  'theme.dark': 'Donkere versie',
+  'theme.toggle': 'Wissel tussen licht en donker',
 
   'nav.projects': 'Projecten',
   'nav.jobs': 'Opdrachten',
@@ -868,6 +874,9 @@ const fr: Record<MessageKey, string> = {
   'common.more': 'Afficher plus',
   'common.status': 'Statut',
   'common.language': 'Langue',
+  'theme.light': 'Version claire',
+  'theme.dark': 'Version sombre',
+  'theme.toggle': 'Basculer entre clair et sombre',
 
   'nav.projects': 'Projets',
   'nav.jobs': 'Missions',
