@@ -4,7 +4,11 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { useAuth } from '../auth/auth-context';
 import { CompaniesAdmin } from '../pages/admin/CompaniesAdmin';
+import { ProjectNewPage } from '../pages/ProjectNewPage';
 import { fakeApi, renderApp } from './render';
+
+// Leaflet does not draw in jsdom.
+vi.mock('../components/MapView', () => ({ MapView: () => <div data-testid="map" /> }));
 
 const admin = { id: 'me', email: 'me@immoboost.be', firstName: 'Sam', lastName: 'Admin', role: 'ADMIN', locale: 'nl', immoCompanyId: null };
 const kerkstraat = { label: 'Kerkstraat 12, 9000 Gent', street: 'Kerkstraat', houseNumber: '12', postalCode: '9000', city: 'Gent', location: { lat: 51.05, lng: 3.71 } };
@@ -73,5 +77,37 @@ describe('address search', () => {
     await vi.waitFor(() => expect(calls.some((c) => c.path === '/api/geocoding/status')).toBe(true));
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(within(dialog).queryByRole('combobox', { name: 'Adres zoeken' })).not.toBeInTheDocument();
+  });
+
+  it('places the pin of a new project at the chosen address', async () => {
+    const agent = { ...admin, role: 'IMMO_AGENT', immoCompanyId: 'c1' };
+    const row = (id: string) => ({ id, code: id, label: { nl: id, fr: id, en: id }, sortOrder: 10, active: true });
+    const calls = fakeApi({
+      'GET /api/auth/me': [200, agent],
+      'GET /api/config': [200, { lists: { purposes: [row('koop')], 'real-estate-types': [row('woning')], urgencies: [] }, settings: {} }],
+      'GET /api/geocoding/status': [200, { available: true }],
+      'GET /api/geocoding/search': [200, [kerkstraat]],
+      'POST /api/projects': [201, { id: 'p9' }],
+    });
+    renderApp(
+      <SignedIn>
+        <ProjectNewPage />
+      </SignedIn>,
+      { path: '/projects/new', routes: [['/projects/:id', <h1 key="d">Projectdetail</h1>]] },
+    );
+
+    await userEvent.type(await screen.findByRole('combobox', { name: 'Adres zoeken' }), 'kerkstraat 12');
+    await userEvent.click(await screen.findByRole('option', { name: 'Kerkstraat 12, 9000 Gent' }));
+    expect(screen.getByLabelText('Gemeente')).toHaveValue('Gent');
+    expect(screen.getByText('Klik op de kaart om de locatie te zetten of te verplaatsen.')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Volgende →' }));
+    await userEvent.selectOptions(await screen.findByLabelText('Te'), 'koop');
+    await userEvent.selectOptions(screen.getByLabelText('Soort pand'), 'woning');
+    await userEvent.click(screen.getByRole('button', { name: 'Volgende →' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Project aanmaken' }));
+
+    await screen.findByRole('heading', { name: 'Projectdetail' });
+    expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ street: 'Kerkstraat', city: 'Gent', location: kerkstraat.location });
   });
 });
