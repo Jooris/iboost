@@ -314,26 +314,79 @@ input.narrow { width: 7rem; }
 .timeline li::before { content: ''; position: absolute; left: -6px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
 
 /* ------------------------------------------------------------ planning */
-.planning { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 1.25rem; align-items: start; }
-@media (max-width: 900px) { .planning { grid-template-columns: minmax(0, 1fr); } }
-.plan-list { display: flex; flex-direction: column; gap: 0.4rem; }
-.plan-card { font: inherit; color: inherit; text-align: left; display: flex; flex-direction: column; gap: 0.15rem; width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.6rem 0.8rem; cursor: pointer; margin-bottom: 0.4rem; }
-.plan-card:hover { border-color: var(--line-strong); }
-.plan-card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
-.plan-card-title { font-weight: 600; display: flex; justify-content: space-between; gap: 0.5rem; }
-.plan-card .muted { font-size: 0.85rem; }
-.plan-detail { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+/* page:poc-immoboost-platform, planner: "Te plannen" on the left, a timeline per installer on the right. */
+.date-nav { display: inline-flex; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.date-nav .btn { font-size: 1.2rem; min-height: 40px; }
+.date-nav-label { padding: 0 0.4rem; font-weight: 600; font-size: 0.9rem; text-transform: capitalize; white-space: nowrap; }
+.planner .page-header .toolbar { margin-bottom: 0; }
+.plan-board { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 1rem; align-items: start; }
+@media (max-width: 1000px) { .plan-board { grid-template-columns: minmax(0, 1fr); } }
+.small-text { font-size: 0.8rem; }
+.count { background: var(--surface-2); border-radius: var(--radius-sm); padding: 0.1rem 0.6rem; font-weight: 700; }
 
-.stops { list-style: none; padding: 0; margin: 0; }
-.stop { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: 0.5rem; padding: 0.7rem 0; border-bottom: 1px solid var(--line); }
-.stop-time { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent-text); }
-.stop-body { display: flex; flex-direction: column; gap: 0.25rem; }
-.stop-start .stop-body, .stop-end .stop-body { color: var(--muted); }
-.stop-warehouse { background: var(--surface-2); border-radius: var(--radius-sm); padding-inline: 0.5rem; }
-.stop-number { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 0.8rem; font-weight: 800; margin-right: 0.3rem; }
-.drive { font-size: 0.82rem; color: var(--muted); }
-.loads { margin: 0.2rem 0; padding-left: 1.1rem; }
-.loads .unload { color: var(--warning); }
+.to-plan { position: sticky; top: 0.75rem; max-height: calc(100vh - 1.5rem); overflow-y: auto; }
+.to-plan input[type='search'] { margin-bottom: 0.25rem; }
+.job-cards { gap: 0.6rem; }
+.job-card { display: flex; gap: 0.6rem; background: var(--surface-2); border-radius: 12px; padding: 0.6rem 0.75rem; border-left: 4px solid var(--line-strong); font-size: 0.85rem; }
+.job-card.due-late { border-left-color: var(--danger); }
+.job-card.due-soon { border-left-color: #e0a020; }
+.job-card-icon { font-size: 1.1rem; width: 1.5rem; text-align: center; flex: none; }
+.job-card-body { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; flex: 1; }
+.job-card-top { display: flex; justify-content: space-between; gap: 0.4rem; align-items: flex-start; font-weight: 700; }
+.job-card-top a { color: var(--text); text-decoration: none; }
+.job-card-top a:hover { text-decoration: underline; }
+.due { font-size: 0.7rem; font-weight: 700; border-radius: 6px; padding: 0.1rem 0.4rem; white-space: nowrap; color: var(--muted); background: var(--surface); }
+.due.due-late { color: var(--danger); background: var(--danger-soft); }
+.due.due-soon { color: var(--warning); background: var(--warning-soft); }
+.pills { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.15rem; }
+.pill { background: var(--surface); border-radius: 6px; padding: 0.05rem 0.45rem; font-size: 0.75rem; color: var(--muted); }
+.pill-warning { color: var(--warning); background: var(--warning-soft); }
+
+.run-result { margin-bottom: 1rem; border-color: var(--info-line); }
+.run-result.has-unplanned { border-color: var(--warning-line); }
+
+.day-card { padding: 0; overflow-x: auto; }
+.day-card > .alert, .day-card > .empty, .day-card > .loading { margin: 1rem; }
+.day-grid { display: grid; min-width: min-content; }
+.day-corner { border-bottom: 1px solid var(--line); }
+.day-head { padding: 0.75rem; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 0.5rem; }
+.day-head-top { display: flex; gap: 0.6rem; align-items: flex-start; }
+.day-head-top .avatar { width: 34px; height: 34px; font-size: 0.85rem; }
+.day-head-name { flex: 1; min-width: 0; }
+.stones { text-align: right; display: flex; flex-direction: column; font-size: 0.85rem; white-space: nowrap; }
+.day-head-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.day-head-actions .btn.small { align-self: auto; }
+.day-warnings { font-size: 0.78rem; font-weight: 600; color: var(--danger); gap: 0.1rem; margin: 0; }
+.day-axis { position: relative; }
+.day-axis span { position: absolute; right: 0.4rem; font-size: 0.72rem; color: var(--muted); transform: translateY(-0.45rem); font-variant-numeric: tabular-nums; }
+.day-col { border-left: 1px solid var(--line); background-image: repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px 100%); }
+
+/* The timeline of one plan. Each item sits at its time (top) and is --h tall; tl-flow stacks them instead. */
+.tl-col { list-style: none; margin: 0; padding: 0; position: relative; }
+.tl-item { position: absolute; left: 0.45rem; right: 0.45rem; height: var(--h); overflow: hidden; font-size: 0.78rem; line-height: 1.35; }
+.tl-mark { height: auto; transform: translateY(-50%); color: var(--muted); font-weight: 600; display: flex; gap: 0.35rem; align-items: center; }
+.tl-mark span { color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.tl-drive { background: var(--surface-2); color: var(--muted); border-radius: 7px; padding: 0 0.5rem; display: flex; align-items: center; font-size: 0.72rem; }
+.tl-blk { border-radius: 10px; padding: 0.3rem 0.55rem; color: #1d1f21; background: #e3e6ea; border-left: 5px solid #8a8f94; display: flex; flex-direction: column; gap: 0.1rem; }
+.tl-blk:hover, .tl-blk:focus-within, .tl-blk:focus { height: auto; min-height: var(--h); z-index: 2; box-shadow: var(--shadow-lg); }
+.tl-blk a { color: inherit; font-weight: 600; }
+.tl-blk .badge { font-size: 0.68rem; padding: 0 0.4rem; }
+.tl-when { font-size: 0.7rem; opacity: 0.8; font-variant-numeric: tabular-nums; }
+.tl-sub { font-size: 0.72rem; opacity: 0.8; margin: 0; }
+.tl-jobs { gap: 0.05rem; margin: 0; }
+.tl-blk .loads { margin: 0; padding-left: 1rem; }
+.tl-blk .loads .unload { color: #8a5a00; }
+.tl-blk .btn.small { margin-top: 0.25rem; }
+.eff-install { background: #cfe9b8; border-left-color: #6cc04a; }
+.eff-sticker, .eff-multi { background: #d6e5fa; border-left-color: #4a90e2; }
+.eff-remove { background: #f6e3a5; border-left-color: #e0b020; }
+.eff-service { background: #e5d6f5; border-left-color: #a259d9; }
+.tl-depot { background: var(--surface-2); color: var(--text); border-left-color: var(--brand-blue); }
+.tl-depot .loads .unload { color: var(--warning); }
+.tl-draft .tl-blk:not(.tl-depot) { border-style: dashed; border-width: 1px 1px 1px 5px; }
+.tl-flow { display: flex; flex-direction: column; gap: 0.4rem; }
+.tl-flow .tl-item { position: static; height: auto; min-height: var(--h); transform: none; overflow: visible; font-size: 0.9rem; }
+.tl-flow .tl-drive { min-height: 0; padding: 0.25rem 0.6rem; }
 
 .my-day { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 0.75rem; }
 .day-switcher { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }

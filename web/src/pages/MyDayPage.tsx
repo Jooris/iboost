@@ -40,7 +40,7 @@ export function MyDayPage() {
           </p>
           <Button onClick={() => setShowMap((s) => !s)}>{showMap ? t('plan.hideMap') : t('plan.showMap')}</Button>
           {showMap && <MapView {...planGeometry(plan)} />}
-          <PlanStops plan={plan} showNavigation />
+          <PlanStops plan={plan} flow scale={1.6} showNavigation />
         </>
       )}
     </section>
