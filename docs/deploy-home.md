@@ -15,6 +15,7 @@ phone / browser ──HTTPS──▶ Cloudflare ──tunnel──▶ cloudflare
 | `cloudflared` | Keeps an outgoing connection to Cloudflare and brings visitors to `web` |
 | `web` | Caddy: serves the web app and passes `/api` on to the API, so both share one address |
 | `api` | The ImmoBoost API |
+| `migrate` | Runs at every start: applies new database migrations, then exits |
 | `db` | PostgreSQL with PostGIS; data in the `db-data` volume |
 | `osrm` | Route server for the planner (optional, profile `routing`) |
 | `photon` | Address search (optional, profile `geocoding`) |
@@ -85,12 +86,12 @@ lines, and addresses are typed in full.
 ## 4. Build and start
 
 ```bash
-docker compose build
-docker compose up -d db
-docker compose run --rm api node dist/cli/migrate.js    # creates the tables and default lists
-docker compose up -d
-docker compose ps                                       # all "running"; api "healthy"
+sh scripts/deploy.sh
 ```
+
+This builds the images and starts everything. Before the API starts, the one-off `migrate`
+container creates the tables and default lists. At the end, `docker compose ps` shows every
+container "running" (api and web "healthy") and `migrate` "exited (0)".
 
 Open `https://app.yourdomain.be`: you should see the sign-in page.
 
@@ -109,13 +110,17 @@ After that, invite everyone else from **Beheer → Gebruikers** (Administration 
 
 ## Updating to a new version
 
+To deploy automatically on every push to `main`, see
+[Deploying with GitHub Actions](deploy-github-actions.md). By hand:
+
 ```bash
 cd /opt/immoboost
 git pull
-docker compose build
-docker compose run --rm api node dist/cli/migrate.js    # only applies what is new
-docker compose up -d                                    # restarts what changed (a few seconds)
+sh scripts/deploy.sh      # rebuilds, migrates (only what is new), restarts what changed
 ```
+
+If a migration fails, the API isn't restarted: the previous version keeps running. Read the
+error with `docker compose logs migrate`.
 
 ## Backups
 

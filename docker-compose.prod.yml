@@ -18,6 +18,19 @@ services:
       interval: 10s
       retries: 10
 
+  # Runs once on every `up`: applies new migrations and default lists, then exits. The api
+  # only (re)starts after it succeeded, so a failed migration leaves the running version alone.
+  migrate:
+    image: iboost/api
+    pull_policy: never # built by the api service (`docker compose build`)
+    command: node dist/cli/migrate.js
+    restart: 'no'
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://immoboost:${POSTGRES_PASSWORD}@db:5432/immoboost
+
   api:
     build: .
     image: iboost/api
@@ -25,6 +38,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     environment:
       DATABASE_URL: postgres://immoboost:${POSTGRES_PASSWORD}@db:5432/immoboost
       APP_URL: ${APP_URL:?set APP_URL in .env}

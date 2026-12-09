@@ -6,6 +6,7 @@ stickers, …) at real-estate sites for several immo companies, with planning fo
 - Domain model and workflow rules: [docs/domain.md](docs/domain.md)
 - Database: tables, relations and diagrams in [docs/database.md](docs/database.md)
 - Deployment with Docker and a Cloudflare Tunnel: [docs/deploy-home.md](docs/deploy-home.md)
+- Automatic deployment with GitHub Actions: [docs/deploy-github-actions.md](docs/deploy-github-actions.md)
 - Backend: NestJS 12 (ESM), PostgreSQL + PostGIS, Drizzle ORM
 
 ## Getting started
