@@ -418,7 +418,9 @@ function RequestDialog({ ad, title, onClose, onDone }: { ad: Advertisement; titl
   const { t, label } = useI18n();
   const config = useConfig();
   const types = config.list('job-types').filter((r) => r.customerRequestable);
-  const [jobTypeId, setJobTypeId] = useState(types[0]?.id ?? '');
+  const [pickedType, setJobTypeId] = useState('');
+  // Until one is picked, the first type: the one the select shows.
+  const jobTypeId = types.some((r) => r.id === pickedType) ? pickedType : (types[0]?.id ?? '');
   const [description, setDescription] = useState('');
   const [urgencyId, setUrgencyId] = useState('');
   const send = useMutation({
@@ -476,7 +478,10 @@ function RequestDialog({ ad, title, onClose, onDone }: { ad: Advertisement; titl
 function AddAdvertisementDialog({ project, items, onClose, onDone }: { project: ProjectDetail; items: Item[]; onClose: () => void; onDone: () => void }) {
   const { t, label } = useI18n();
   const config = useConfig();
-  const [typeId, setTypeId] = useState(config.list('advertisement-types')[0]?.id ?? '');
+  const adTypes = config.list('advertisement-types');
+  const [pickedType, setTypeId] = useState('');
+  // Until one is picked, the first type: the one the select shows.
+  const typeId = adTypes.some((r) => r.id === pickedType) ? pickedType : (adTypes[0]?.id ?? '');
   const [groundTypeId, setGroundTypeId] = useState('');
   const [widthCm, setWidth] = useState('');
   const [heightCm, setHeight] = useState('');
@@ -530,7 +535,7 @@ function AddAdvertisementDialog({ project, items, onClose, onDone }: { project: 
       >
         <Field label={t('ads.type')}>
           <select value={typeId} onChange={(e) => (setTypeId(e.target.value), setProduct(''), setMethod(null))} required>
-            {config.list('advertisement-types').map((r) => (
+            {adTypes.map((r) => (
               <option key={r.id} value={r.id}>
                 {label(r.label)}
               </option>
