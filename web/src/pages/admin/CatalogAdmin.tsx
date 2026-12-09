@@ -5,7 +5,7 @@ import { useConfig } from '../../api/config';
 import type { CatalogItem, Company, Labels, Locale, MethodDetail } from '../../api/types';
 import { Checkbox, CheckboxGroup, LabelsInput, NumberInput, SelectInput, TextInput } from '../../components/form';
 import { emptyLabels, useFormState, useLabelled } from '../../components/form-state';
-import { Button, Dialog, Empty, ErrorMessage, Field, Loading } from '../../components/ui';
+import { Button, Dialog, Empty, ErrorMessage, Field, Inactive, Loading } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n-context';
 
 const euros = (cents: number | null) => (cents === null ? '' : (cents / 100).toLocaleString(undefined, { style: 'currency', currency: 'EUR' }));
@@ -36,7 +36,7 @@ export function ItemsAdmin() {
           {t('common.add')}
         </Button>
       </div>
-      <div className="toolbar">
+      <div className="toolbar filters">
         <TextInput label={t('common.search')} value={q} onChange={setQ} type="search" />
         <SelectInput label={t('items.kind')} value={kind} onChange={setKind} empty={t('common.all')} options={[{ value: 'MATERIAL' as const, label: t('items.MATERIAL') }, { value: 'TOOL' as const, label: t('items.TOOL') }]} />
         <SelectInput
@@ -72,9 +72,10 @@ export function ItemsAdmin() {
                     <code>{i.sku}</code>
                   </td>
                   <td>
-                    <button type="button" className="btn btn-link" onClick={() => setEditing(i)}>
+                    <button type="button" className="row-link" onClick={() => setEditing(i)}>
                       {i.name}
                     </button>
+                    {!i.active && <Inactive />}
                   </td>
                   <td>{t(`items.${i.kind}`)}</td>
                   <td>{company(i.immoCompanyId) ?? t('items.generic')}</td>
@@ -190,12 +191,14 @@ export function MethodsAdmin() {
   return (
     <section>
       <div className="page-header">
-        <h1>{t('admin.methods')}</h1>
+        <div>
+          <h1>{t('admin.methods')}</h1>
+          <p className="muted">{t('methods.about')}</p>
+        </div>
         <Button variant="primary" onClick={() => setEditing('new')}>
           {t('common.add')}
         </Button>
       </div>
-      <p className="muted">{t('methods.about')}</p>
       <ErrorMessage error={methods.error} />
       {methods.isPending ? (
         <Loading />
@@ -217,9 +220,10 @@ export function MethodsAdmin() {
               {(methods.data ?? []).map((m) => (
                 <tr key={m.id} className={m.active ? '' : 'inactive'}>
                   <td>
-                    <button type="button" className="btn btn-link" onClick={() => setEditing(m)}>
+                    <button type="button" className="row-link" onClick={() => setEditing(m)}>
                       {label(m.label)}
                     </button>
+                    {!m.active && <Inactive />}
                   </td>
                   <td>{label(config.row('advertisement-types', m.advertisementTypeId)?.label)}</td>
                   <td>{m.groundTypeIds.map((id) => label(config.row('ground-types', id)?.label)).join(', ')}</td>

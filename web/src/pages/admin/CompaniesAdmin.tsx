@@ -7,7 +7,7 @@ import { AddressFields } from '../../components/AddressFields';
 import { addressOf, emptyAddress } from '../../components/address';
 import { Checkbox, SelectInput, TextInput } from '../../components/form';
 import { useFormState } from '../../components/form-state';
-import { Button, Dialog, Empty, ErrorMessage, Loading } from '../../components/ui';
+import { Button, Chip, Dialog, Empty, ErrorMessage, Field, Loading } from '../../components/ui';
 import { formatAddress } from '../../format';
 import { useI18n } from '../../i18n/i18n-context';
 
@@ -55,13 +55,13 @@ export function CompaniesAdmin() {
               {(companies.data ?? []).map((c) => (
                 <tr key={c.id} className={c.active ? '' : 'inactive'}>
                   <td>
-                    <button type="button" className="btn btn-link" onClick={() => setEditing(c)}>
+                    <button type="button" className="row-link name-with-swatch" onClick={() => setEditing(c)}>
                       {c.brandColor && <span className="swatch" style={{ background: c.brandColor }} />} {c.name}
                     </button>
                   </td>
                   <td>{formatAddress(c)}</td>
-                  <td>{c.vatNumber}</td>
-                  <td>{c.active ? t('common.active') : t('common.inactive')}</td>
+                  <td>{c.vatNumber && <code>{c.vatNumber}</code>}</td>
+                  <td>{c.active ? <Chip tone="on">{t('common.active')}</Chip> : <Chip tone="off">{t('common.inactive')}</Chip>}</td>
                 </tr>
               ))}
             </tbody>
@@ -118,14 +118,13 @@ function CompanyDialog({ company, brandingOnly, onClose, onSaved }: { company: C
             <AddressFields value={v.address} onChange={(a) => set('address', a)} />
           </>
         )}
-        <h3>{t('companies.branding')}</h3>
+        <h4 className="dialog-section">{t('companies.branding')}</h4>
         <TextInput label={t('companies.billingEmail')} type="email" value={v.billingEmail} onChange={(x) => set('billingEmail', x)} />
         <TextInput label={t('companies.logoUrl')} type="url" value={v.logoUrl} onChange={(x) => set('logoUrl', x)} placeholder="https://" hint={t('companies.logoHint')} />
         <div className="row">
-          <label className="field">
-            <span className="field-label">{t('companies.brandColor')}</span>
+          <Field label={t('companies.brandColor')}>
             <input type="color" value={v.brandColor || '#15803d'} onChange={(e) => set('brandColor', e.target.value)} className="color" />
-          </label>
+          </Field>
           <SelectInput label={t('companies.defaultLocale')} value={v.defaultLocale} onChange={(x) => x && set('defaultLocale', x)} options={LOCALES} required />
         </div>
         {!brandingOnly && company && <Checkbox label={t('common.active')} checked={v.active} onChange={(x) => set('active', x)} />}

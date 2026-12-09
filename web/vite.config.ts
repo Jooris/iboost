@@ -3,6 +3,12 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+// Dates and times in the tests are computed in Belgian time. Setting TZ here
+// rather than in the npm script (`TZ=… vitest run`) also works on Windows, where
+// npm runs scripts through cmd. Vitest reads this config before it starts its
+// workers, so they inherit the variable.
+process.env.TZ = 'Europe/Brussels';
+
 export default defineConfig({
   plugins: [
     react(),
@@ -13,8 +19,8 @@ export default defineConfig({
         name: 'ImmoBoost',
         short_name: 'ImmoBoost',
         description: 'Advertising at real-estate sites: projects, jobs, planning',
-        theme_color: '#14532d',
-        background_color: '#f6f7f5',
+        theme_color: '#4a4a4c',
+        background_color: '#f6f6f4',
         display: 'standalone',
         start_url: '/',
         icons: [

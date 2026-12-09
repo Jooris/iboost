@@ -5,7 +5,7 @@ import type { AdminUser, Company, Locale, Role } from '../../api/types';
 import { useUser } from '../../auth/auth-context';
 import { Checkbox, SelectInput, TextInput } from '../../components/form';
 import { useFormState } from '../../components/form-state';
-import { Button, Dialog, Empty, ErrorMessage, Loading } from '../../components/ui';
+import { Button, Chip, Dialog, Empty, ErrorMessage, Loading } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n-context';
 import type { MessageKey } from '../../i18n/messages';
 
@@ -35,7 +35,7 @@ export function UsersAdmin() {
           {t('users.invite')}
         </Button>
       </div>
-      <div className="toolbar">
+      <div className="toolbar filters">
         <SelectInput label={t('users.role')} value={role} onChange={setRole} options={roles.map((r) => ({ value: r, label: t(`role.${r}` as MessageKey) }))} empty={t('common.all')} />
         <Checkbox label={t('common.showInactive')} checked={showInactive} onChange={setShowInactive} />
       </div>
@@ -62,14 +62,14 @@ export function UsersAdmin() {
               {rows.map((u) => (
                 <tr key={u.id} className={u.active ? '' : 'inactive'}>
                   <td>
-                    <button type="button" className="btn btn-link" onClick={() => setEditing(u)}>
+                    <button type="button" className="row-link" onClick={() => setEditing(u)}>
                       {u.firstName} {u.lastName}
                     </button>
                   </td>
-                  <td>{u.email}</td>
+                  <td className="muted">{u.email}</td>
                   <td>{t(`role.${u.role}` as MessageKey)}</td>
                   <td>{companyName(u.immoCompanyId)}</td>
-                  <td>{!u.active ? t('common.inactive') : u.hasPassword ? t('users.activeAccount') : t('users.pending')}</td>
+                  <td>{!u.active ? <Chip tone="off">{t('common.inactive')}</Chip> : u.hasPassword ? <Chip tone="on">{t('users.activeAccount')}</Chip> : <Chip tone="wait">{t('users.pending')}</Chip>}</td>
                   <td className="num">
                     {u.active && (
                       <Button variant="link" busy={invite.isPending && invite.variables?.id === u.id} onClick={() => invite.mutate(u)}>

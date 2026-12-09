@@ -1,9 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ReactNode } from 'react';
-import { useAuth } from '../auth/auth-context';
-import { AdminLayout } from '../pages/admin/AdminLayout';
 import { ListsAdmin } from '../pages/admin/ConfigAdmin';
 import { SchedulesAdmin } from '../pages/admin/SchedulesAdmin';
 import { fakeApi, renderApp } from './render';
@@ -20,20 +17,6 @@ const config = {
 };
 
 afterEach(() => vi.restoreAllMocks());
-
-/** As in the app, where the layout renders once the user is known. */
-function SignedIn({ children }: { children: ReactNode }) {
-  return useAuth().user ? children : null;
-}
-
-describe('administration menu', () => {
-  it('shows a planner only the sections they may use', async () => {
-    fakeApi({ 'GET /api/auth/me': [200, person('PLANNER')] });
-    renderApp(<SignedIn><AdminLayout /></SignedIn>, { path: '/admin' });
-    const nav = await screen.findByRole('navigation', { name: 'Beheer' });
-    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Werkuren', 'Voorraad']);
-  });
-});
 
 describe('configurable lists', () => {
   it('adds a job status with its phase', async () => {

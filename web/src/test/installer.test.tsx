@@ -1,0 +1,183 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
+import { describe, expect, it } from 'vitest';
+import type { DayPlan } from '../api/types';
+import { useAuth } from '../auth/auth-context';
+import { today } from '../dates';
+import { JobPage } from '../pages/JobPage';
+import { MyDayPage } from '../pages/MyDayPage';
+import { fakeApi, renderApp } from './render';
+
+const installer = { id: 'inst1', email: 'jo@immoboost.be', firstName: 'Jo', lastName: 'Plaatser', role: 'INSTALLER', locale: 'nl', immoCompanyId: null };
+const planner = { ...installer, id: 'pl1', role: 'PLANNER' };
+const labels = (nl: string) => ({ nl, fr: nl, en: nl });
+const row = (id: string, code: string, nl: string, extra = {}) => ({ id, code, label: labels(nl), sortOrder: 10, active: true, ...extra });
+const config = {
+  lists: {
+    'job-statuses': [
+      row('st-planned', 'PLANNED', 'Gepland', { phase: 'PLANNED' }),
+      row('st-progress', 'IN_PROGRESS', 'Bezig', { phase: 'IN_PROGRESS' }),
+      row('st-finished', 'FINISHED', 'Uitgevoerd', { phase: 'WORK_DONE' }),
+      row('st-requested', 'REQUESTED', 'Aangevraagd', { phase: 'REQUESTED' }),
+      row('st-cancelled', 'CANCELLED', 'Geannuleerd', { phase: 'CANCELLED' }),
+    ],
+    'job-types': [row('jt', 'INSTALL', 'Plaatsen', { effect: 'INSTALL' })],
+    'advertisement-types': [row('at', 'SIGN', 'Werfbord')],
+  },
+  settings: {},
+};
+
+function SignedIn({ children }: { children: ReactNode }) {
+  return useAuth().user ? children : null;
+}
+const jobPage = (
+  <SignedIn>
+    <JobPage />
+  </SignedIn>
+);
+
+const day = today();
+const at = (clock: string) => new Date(`${day}T${clock}:00`).toISOString();
+const plan: DayPlan = {
+  id: 'p1',
+  date: day,
+  status: 'PUBLISHED',
+  installerId: 'inst1',
+  installerName: 'Jo Plaatser',
+  licensePlate: '1-ABC-123',
+  totalDriveSeconds: 1800,
+  totalDistanceMeters: 25_000,
+  stops: [
+    { id: 's0', sequence: 0, type: 'START', plannedArrival: at('07:00'), plannedDeparture: at('07:00'), driveSecondsFromPrevious: 0, distanceMetersFromPrevious: 0, projectId: null, project: null, warehouse: null, jobs: [], loads: [] },
+    {
+      id: 's1', sequence: 1, type: 'WAREHOUSE', plannedArrival: at('07:20'), plannedDeparture: at('07:35'), driveSecondsFromPrevious: 1200, distanceMetersFromPrevious: 15_000,
+      projectId: null, project: null, warehouse: { name: 'Depot Gent', location: { lat: 51, lng: 3.7 } }, jobs: [],
+      loads: [{ itemId: 'b', sku: 'BLOCK', name: 'Betonblok', unit: 'st', quantity: 4 }],
+    },
+    {
+      id: 's2', sequence: 2, type: 'JOB', plannedArrival: at('08:05'), plannedDeparture: at('08:50'), driveSecondsFromPrevious: 600, distanceMetersFromPrevious: 10_000,
+      projectId: 'pr1', project: { street: 'Kerkstraat', houseNumber: '1', box: null, postalCode: '9000', city: 'Gent', accessNotes: null, immoCompany: 'Immo A', location: { lat: 51.04, lng: 3.7 } }, warehouse: null,
+      jobs: [{ id: 'j1', typeId: 'jt', statusId: 'st-planned', phase: 'PLANNED', deadline: day, estimatedMinutes: 45, description: null }], loads: [],
+    },
+  ],
+};
+
+describe('my day', () => {
+  it('shows the published plan: the warehouse stop with its load first, then the jobs with their arrival', async () => {
+    fakeApi({ 'GET /api/auth/me': [200, installer], 'GET /api/config': [200, config], 'GET /api/day-plans': [200, [plan]] });
+    renderApp(<MyDayPage />, { path: '/my-day' });
+    const items = await screen.findAllByRole('listitem');
+    const depot = items.findIndex((li) => li.textContent?.includes('Laden in Depot Gent'));
+    const job = items.findIndex((li) => li.textContent?.includes('Kerkstraat 1, 9000 Gent'));
+    expect(depot).toBeGreaterThan(-1);
+    expect(job).toBeGreaterThan(depot);
+    expect(screen.getByText('Laden 4 st Betonblok')).toBeInTheDocument();
+    const link = await screen.findByRole('link', { name: /Taak openen: Plaatsen, Kerkstraat 1/ });
+    expect(link).toHaveAttribute('href', '/jobs/j1');
+    expect(within(link).getByText(/Gepland 08:05/)).toBeInTheDocument();
+  });
+
+  it('never shows a draft', async () => {
+    fakeApi({ 'GET /api/auth/me': [200, installer], 'GET /api/config': [200, config], 'GET /api/day-plans': [200, [{ ...plan, status: 'DRAFT' }]] });
+    renderApp(<MyDayPage />, { path: '/my-day' });
+    expect(await screen.findByText('Geen gepubliceerde planning voor deze dag.', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.queryByText(/Depot Gent/)).not.toBeInTheDocument();
+  });
+});
+
+const job = {
+  id: 'j1',
+  projectId: 'pr1',
+  advertisementId: 'a1',
+  typeId: 'jt',
+  effect: 'INSTALL',
+  statusId: 'st-planned',
+  phase: 'PLANNED',
+  statusChangedAt: at('06:00'),
+  urgencyId: 'u1',
+  deadline: day,
+  estimatedMinutes: 45,
+  description: 'Links van de oprit',
+  assignedInstallerId: 'inst1',
+  plannedDate: day,
+  advertisementTypeId: 'at',
+  address: { street: 'Kerkstraat', houseNumber: '1', box: null, postalCode: '9000', city: 'Gent' },
+  location: { lat: 51.04, lng: 3.7 },
+  items: [
+    { itemId: 'b', sku: 'BLOCK', name: 'Betonblok', kind: 'MATERIAL', direction: 'OUT', quantity: 4 },
+    { itemId: 'o', sku: 'OLD', name: 'Oud bord', kind: 'MATERIAL', direction: 'IN', quantity: 1 },
+  ],
+  photos: [] as unknown[],
+  history: [],
+};
+
+/** A job the installer moves along: PLANNED → IN_PROGRESS → FINISHED, or back to PLANNED with a reason. */
+function jobApi(user: object, state: Partial<typeof job>, next: object[]) {
+  return fakeApi({
+    'GET /api/auth/me': [200, user],
+    'GET /api/config': [200, config],
+    'GET /api/jobs/j1': [200, { ...job, ...state }],
+    'GET /api/jobs/j1/next-statuses': [200, next],
+    'POST /api/jobs/j1/status': [200, {}],
+    'POST /api/jobs/j1/photos': [201, {}],
+  });
+}
+
+describe('job screen', () => {
+  it('shows address, navigation and the materials to take and bring back, and starts the job', async () => {
+    const calls = jobApi(installer, {}, [{ toStatusId: 'st-progress', requiresPhoto: false, requiresComment: false }]);
+    renderApp(jobPage, { path: '/jobs/j1', pattern: '/jobs/:id' });
+    expect(await screen.findByText('Kerkstraat 1, 9000 Gent')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Navigeer met Waze' })).toHaveAttribute('href', expect.stringContaining('waze.com'));
+    expect(screen.getByRole('link', { name: 'Google Maps' })).toHaveAttribute('href', expect.stringContaining('google.com/maps'));
+    expect(screen.getByText('4× Betonblok')).toBeInTheDocument();
+    expect(screen.getByText('1× Oud bord')).toBeInTheDocument();
+    expect(screen.getByText('Foto’s kan je toevoegen zodra je gestart bent.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Foto nemen of toevoegen' })).not.toBeInTheDocument();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Starten' }));
+    await waitFor(() => expect(calls.find((c) => c.method === 'POST')).toMatchObject({ path: '/api/jobs/j1/status', body: { toStatusId: 'st-progress', expectedFromStatusId: 'st-planned' } }));
+  });
+
+  it('asks for a photo before Klaar, and uploads one', async () => {
+    const calls = jobApi(installer, { statusId: 'st-progress', phase: 'IN_PROGRESS' }, [
+      { toStatusId: 'st-finished', requiresPhoto: true, requiresComment: false },
+      { toStatusId: 'st-planned', requiresPhoto: false, requiresComment: true },
+    ]);
+    const { container } = renderApp(jobPage, { path: '/jobs/j1', pattern: '/jobs/:id' });
+    expect(await screen.findByRole('button', { name: 'Klaar' })).toBeDisabled();
+    expect(screen.getByText('Voeg eerst een foto toe.')).toBeInTheDocument();
+
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    await userEvent.upload(input, new File(['x'], 'bord.jpg', { type: 'image/jpeg' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/jobs/j1/photos')).toBe(true));
+  });
+
+  it('marks a job as not finished with a reason', async () => {
+    const calls = jobApi(installer, { statusId: 'st-progress', phase: 'IN_PROGRESS', photos: [] }, [
+      { toStatusId: 'st-finished', requiresPhoto: true, requiresComment: false },
+      { toStatusId: 'st-planned', requiresPhoto: false, requiresComment: true },
+    ]);
+    renderApp(jobPage, { path: '/jobs/j1', pattern: '/jobs/:id' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Kan niet afwerken' }));
+    const dialog = screen.getByRole('dialog', { name: 'Kan niet afwerken' });
+    await userEvent.type(within(dialog).getByLabelText('Reden'), 'Klant niet thuis, poort op slot');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Bevestigen' }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'POST')).toMatchObject({ body: { toStatusId: 'st-planned', comment: 'Klant niet thuis, poort op slot', expectedFromStatusId: 'st-progress' } }),
+    );
+  });
+
+  it('keeps working for the office: back to the project, other moves by their status name', async () => {
+    jobApi(planner, {}, [
+      { toStatusId: 'st-requested', requiresPhoto: false, requiresComment: false },
+      { toStatusId: 'st-cancelled', requiresPhoto: false, requiresComment: true },
+    ]);
+    renderApp(jobPage, { path: '/jobs/j1', pattern: '/jobs/:id' });
+    expect(await screen.findByRole('link', { name: /Project/ })).toHaveAttribute('href', '/projects/pr1');
+    expect(await screen.findByRole('button', { name: 'Aangevraagd' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Geannuleerd' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Foto nemen of toevoegen' })).toBeInTheDocument();
+  });
+});
