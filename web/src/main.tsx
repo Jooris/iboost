@@ -6,6 +6,10 @@ import { App } from './App';
 import { AuthProvider } from './auth/AuthProvider';
 import { I18nProvider } from './i18n/I18nProvider';
 import './styles.css';
+import { applyTheme } from './theme';
+
+// Before the first render, so the page does not flash in the wrong theme.
+applyTheme();
 
 const queryClient = new QueryClient({
   defaultOptions: {

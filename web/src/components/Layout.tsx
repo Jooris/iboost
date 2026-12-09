@@ -1,52 +1,94 @@
-import { NavLink, Outlet, useNavigate } from 'react-router';
-import type { Locale } from '../api/types';
+import { useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import type { Locale, Role } from '../api/types';
 import { useAuth, useUser } from '../auth/auth-context';
 import { isImmo } from '../auth/roles';
 import { adminSectionsFor } from '../pages/admin/admin-shared';
 import { useI18n } from '../i18n/i18n-context';
 import type { MessageKey } from '../i18n/messages';
+import { ThemeToggle } from './ThemeToggle';
 
+type MenuItem = { to: string; key: MessageKey; icon: string };
+
+/** The main menu of each role: immo company, installer, or office (planner and administrator). */
+export function menuFor(role: Role): MenuItem[] {
+  if (isImmo(role)) return [{ to: '/projects', key: 'nav.projects', icon: '🏠' }];
+  if (role === 'INSTALLER') return [{ to: '/my-day', key: 'nav.myDay', icon: '📅' }];
+  return [
+    { to: '/planning', key: 'nav.planning', icon: '📅' },
+    { to: '/review', key: 'nav.review', icon: '🔎' },
+    { to: '/jobs', key: 'nav.jobs', icon: '🧰' },
+    { to: '/projects', key: 'nav.projects', icon: '🗂️' },
+  ];
+}
+
+const linkClass = ({ isActive }: { isActive: boolean }) => (isActive ? 'nav-item active' : 'nav-item');
+
+const initials = (u: { firstName: string; lastName: string }) => `${u.firstName.charAt(0)}${u.lastName.charAt(0)}`.toUpperCase();
+
+/**
+ * The shell of every signed-in page: a sidebar with the user, the menu of their role and the
+ * administration sections they may open. On a narrow screen the sidebar folds into a menu button.
+ */
 export function Layout() {
   const user = useUser();
   const { signOut } = useAuth();
   const { t, locale, setLocale } = useI18n();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
 
-  const links: [string, MessageKey][] = isImmo(user.role)
-    ? [['/projects', 'nav.projects']]
-    : user.role === 'INSTALLER'
-      ? [['/my-day', 'nav.myDay']]
-      : [
-          ['/planning', 'nav.planning'],
-          ['/jobs', 'nav.jobs'],
-          ['/projects', 'nav.projects'],
-        ];
-  if (adminSectionsFor(user.role).length > 0) links.push(['/admin', 'nav.admin']);
+  // A link was followed: fold the menu away again (narrow screens only show it on demand).
+  useEffect(() => setOpen(false), [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  const admin = adminSectionsFor(user.role);
 
   return (
-    <div className="shell">
-      <header className="topbar">
+    <div className={`shell${open ? ' menu-open' : ''}`}>
+      <header className="mobile-bar">
+        <button type="button" className="icon-button menu-button" aria-expanded={open} aria-controls="sidebar" aria-label={t('nav.menu')} onClick={() => setOpen((o) => !o)}>
+          <span aria-hidden="true">☰</span>
+        </button>
+        <NavLink to="/" className="brand">
+          <img src="/favicon.svg" alt="" width={26} height={26} />
+          <span>ImmoBoost</span>
+        </NavLink>
+      </header>
+
+      <aside id="sidebar" className="sidebar">
         <NavLink to="/" className="brand">
           <img src="/favicon.svg" alt="" width={28} height={28} />
           <span>ImmoBoost</span>
         </NavLink>
-        <nav className="nav">
-          {links.map(([to, key]) => (
-            <NavLink key={to} to={to} className={({ isActive }) => (isActive ? 'active' : undefined)}>
-              {t(key)}
-            </NavLink>
-          ))}
-        </nav>
-        <div className="topbar-end">
+
+        <div className="user-box">
+          <div className="avatar" aria-hidden="true">
+            {initials(user)}
+          </div>
+          <div className="user-box-text">
+            <strong className="user-name">
+              {user.firstName} {user.lastName}
+            </strong>
+            <span className="user-role">{t(`role.${user.role}`)}</span>
+          </div>
+        </div>
+        <div className="user-tools">
           <select aria-label={t('common.language')} value={locale} onChange={(e) => setLocale(e.target.value as Locale)} className="locale">
             <option value="nl">NL</option>
             <option value="fr">FR</option>
             <option value="en">EN</option>
           </select>
-          <span className="user-name">{user.firstName}</span>
+          <ThemeToggle />
           <button
             type="button"
-            className="btn btn-link"
+            className="btn btn-ghost small"
             onClick={async () => {
               await signOut();
               navigate('/sign-in');
@@ -55,7 +97,34 @@ export function Layout() {
             {t('auth.signOut')}
           </button>
         </div>
-      </header>
+
+        <nav className="side-nav" aria-label={t('nav.main')}>
+          {menuFor(user.role).map((item) => (
+            <NavLink key={item.to} to={item.to} className={linkClass}>
+              <span className="nav-icon" aria-hidden="true">
+                {item.icon}
+              </span>
+              {t(item.key)}
+            </NavLink>
+          ))}
+        </nav>
+
+        {admin.length > 0 && (
+          <nav className="side-nav" aria-labelledby="side-nav-admin">
+            <h2 id="side-nav-admin" className="side-nav-heading">
+              <span aria-hidden="true">⚙️</span> {t('nav.admin')}
+            </h2>
+            {admin.map((s) => (
+              <NavLink key={s.path} to={`/admin/${s.path}`} className={linkClass}>
+                {t(s.key)}
+              </NavLink>
+            ))}
+          </nav>
+        )}
+      </aside>
+
+      <div className="sidebar-backdrop" aria-hidden="true" onClick={() => setOpen(false)} />
+
       <main className="content">
         <Outlet />
       </main>
