@@ -11,8 +11,10 @@ DUMP="photon-dump-$COUNTRY-1.0-latest.jsonl.zst"
 mkdir -p "$DIR"
 curl -fL -o "$DIR/$DUMP" "https://download1.graphhopper.com/public/europe/$COUNTRY/$DUMP"
 docker compose build photon
-# Import always starts from an empty database.
+# Import always starts from an empty database: Photon must not have it open.
+docker compose --profile geocoding stop photon
+
 docker compose --profile geocoding run --rm -T photon sh -c \
   "zstd --stdout -d /data/$DUMP | java -Xmx2g -jar /photon/photon.jar import -data-dir /data -import-file - -languages nl,fr,en,de -country-codes $CODE"
 rm "$DIR/$DUMP"
-echo "Addresses ready in $DIR. Start the server with: npm run geocoding:up"
+echo "Addresses ready in $DIR. Start Photon again: npm run geocoding:up (production: docker compose up -d photon)"

@@ -1,0 +1,77 @@
+# Tests every push and pull request on GitHub's machines. A push to main that passes is then
+# deployed by the self-hosted runner on the home server (docs/deploy-github-actions.md).
+name: CI and deploy
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch: # "Run workflow" button: redeploys main
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: API tests
+    runs-on: ubuntu-latest
+    env:
+      # The tests run on an in-memory database; the value only has to exist.
+      DATABASE_URL: postgres://unused@localhost/unused
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+      - run: npm run test:e2e
+
+  web:
+    name: Web tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  deploy:
+    name: Deploy to home server
+    needs: [api, web]
+    # Only main, and never for pull requests: their code must not reach the server.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: [self-hosted, iboost-prod]
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      # The folder with .env and the data folders on the server; set on the runner (see docs).
+      DEPLOY_DIR: ${{ vars.DEPLOY_DIR || '/opt/immoboost' }}
+    steps:
+      - name: Check out ${{ github.sha }} in the deployment folder
+        run: |
+          cd "$DEPLOY_DIR"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" \
+            fetch --no-tags "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git checkout --force --detach "$GITHUB_SHA"
+        env:
+          TOKEN: ${{ github.token }}
+      - name: Build, migrate and restart
+        run: sh "$DEPLOY_DIR/scripts/deploy.sh"
+      - name: Check the API answers through Caddy
+        run: |
+          cd "$DEPLOY_DIR"
+          docker compose exec -T web wget -qO- http://localhost/api/health

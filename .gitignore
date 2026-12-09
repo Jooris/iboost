@@ -24,6 +24,7 @@ npm-debug.log*
 .env
 .env.*
 !.env.example
+!.env.production.example
 
 # temp
 .temp
@@ -38,3 +39,6 @@ npm-debug.log*
 
 # Local file storage (development)
 /var
+
+# Production backups (scripts/backup.sh)
+/backups
