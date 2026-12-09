@@ -5,6 +5,7 @@ stickers, …) at real-estate sites for several immo companies, with planning fo
 
 - Domain model and workflow rules: [docs/domain.md](docs/domain.md)
 - Database: tables, relations and diagrams in [docs/database.md](docs/database.md)
+- Deployment with Docker and a Cloudflare Tunnel: [docs/deploy-home.md](docs/deploy-home.md)
 - Backend: NestJS 12 (ESM), PostgreSQL + PostGIS, Drizzle ORM
 
 ## Getting started
@@ -55,9 +56,10 @@ npm run start:dev      # API
 npm run web:dev        # web app
 ```
 
-In production, serve `web/dist` (`npm --prefix web run build`) and the API under one origin, with
-`/api` routed to the API, and set `APP_URL` to that origin (used in email links and as the trusted
-origin for sign-in). Maps use OpenStreetMap tiles.
+In production, the web app and the API share one origin, with `/api` routed to the API, and
+`APP_URL` is that origin (used in email links and as the trusted origin for sign-in). Maps use
+OpenStreetMap tiles. `docker-compose.prod.yml` runs it all in Docker behind a Cloudflare Tunnel:
+see [docs/deploy-home.md](docs/deploy-home.md).
 
 | Who | Screens |
 | --- | --- |

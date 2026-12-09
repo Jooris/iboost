@@ -1,0 +1,86 @@
+# Production on one Docker host, reached through a Cloudflare Tunnel. See docs/deploy-home.md.
+# Settings come from .env next to this file (copy .env.production.example); with
+# COMPOSE_FILE=docker-compose.prod.yml in it, plain `docker compose …` commands use this file.
+name: iboost-prod
+
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: immoboost
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: immoboost
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U immoboost']
+      interval: 10s
+      retries: 10
+
+  api:
+    build: .
+    image: iboost/api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://immoboost:${POSTGRES_PASSWORD}@db:5432/immoboost
+      APP_URL: ${APP_URL:?set APP_URL in .env}
+      # Caddy and cloudflared are on the Docker network: believe their X-Forwarded-For.
+      TRUST_PROXY: loopback, uniquelocal
+      SMTP_URL: ${SMTP_URL:?set SMTP_URL in .env}
+      MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM in .env}
+      PASSWORD_LINK_TTL: ${PASSWORD_LINK_TTL:-72h}
+      OSRM_URL: ${OSRM_URL:-}
+      PHOTON_URL: ${PHOTON_URL:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_REGION: ${S3_REGION:-}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      OBSERVE_APP_KEY: ${OBSERVE_APP_KEY:-}
+      OBSERVE_APP_SECRET: ${OBSERVE_APP_SECRET:-}
+    volumes:
+      - photos:/app/var/storage
+
+  web:
+    build: ./web
+    image: iboost/web
+    restart: unless-stopped
+    depends_on:
+      - api
+
+  # Connects to Cloudflare and brings the public hostname to the web container.
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN in .env}
+    depends_on:
+      - web
+
+  # Route server (travel times). Needs road data first: sh scripts/osrm-prepare.sh
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    profiles: [routing]
+    restart: unless-stopped
+    command: osrm-routed --algorithm mld --max-table-size 1000 /data/belgium-latest.osrm
+    volumes:
+      - ./osrm-data:/data
+
+  # Address search. Needs address data first: sh scripts/photon-prepare.sh
+  photon:
+    build: docker/photon
+    image: iboost/photon
+    profiles: [geocoding]
+    restart: unless-stopped
+    volumes:
+      - ./photon-data:/data
+
+volumes:
+  db-data:
+  photos:
