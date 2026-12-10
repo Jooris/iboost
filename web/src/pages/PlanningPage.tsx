@@ -1,14 +1,16 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useMemo, useState, type DragEvent, type FormEvent, type HTMLAttributes } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api/client';
 import { useConfig } from '../api/config';
-import type { Absence, AdminUser, CatalogItem, DayPlan, Job, JobDetail, Page, PlanningRunResult, ScheduleRow } from '../api/types';
+import type { Absence, AdminUser, CatalogItem, DayPlan, Job, JobDetail, Page, PlanEditWarning, PlanningRunResult, PlanStop, ScheduleRow } from '../api/types';
 import { InstallerFilter } from '../components/InstallerFilter';
 import { availability, useHiddenInstallers, type Availability, type InstallerRow } from '../components/installers';
+import { WarningDialog } from '../components/PlanEdits';
+import { usePlanEdits, useWarningLines } from '../components/plan-edits';
 import { PlanStops } from '../components/PlanStops';
 import { StopPanel } from '../components/StopPanel';
-import { jobsOf, lateJobs, minuteOfDay, overrun, stones, timeWindow } from '../components/plan';
+import { firstOpenPosition, jobsOf, jobStops, lateJobs, minuteOfDay, overrun, stones, stopLocked, timeWindow } from '../components/plan';
 import { Button, Card, Chip, Dialog, Empty, ErrorMessage, Field, Loading, Tile } from '../components/ui';
 import { addDays, isoWeek, mondayOf, today } from '../dates';
 import { formatAddress } from '../format';
@@ -30,6 +32,15 @@ const nextWorkday = (date: string) => {
   return d;
 };
 const hhmm = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+
+/** What is being dragged: a stop of a plan, or a job from "To plan". */
+type DragItem = { kind: 'stop'; stopId: string; planId: string } | { kind: 'jobs'; jobIds: string[] };
+
+/** Where it would land: the drop target, the place among its visits, and (in a timeline) where to draw the marker. */
+type DropSlot = { key: string; position: number; y: number | null };
+
+/** The handlers of a drop target, or none. */
+type DropProps = Partial<Pick<HTMLAttributes<HTMLElement>, 'onDragOver' | 'onDragLeave' | 'onDrop'>>;
 
 /** The planner's day: the work still to plan on the left, a timeline per installer, publish when it is right. */
 export function PlanningPage() {
@@ -138,15 +149,110 @@ export function PlanningPage() {
 
   const toPlan = requested.data?.items ?? [];
   const now = today();
-  const warningsOf = (plan: DayPlan) => {
-    const lines = lateJobs(plan).map(({ stop, job }) =>
-      t('plan.warnLate', { address: stop.project ? `${stop.project.street} ${stop.project.houseNumber}, ${stop.project.city}` : '', date: date(job.deadline) }),
+
+  // Changes by hand: drag a stop or a job, or use the side panel. Warnings ask first; "Move anyway" sends force.
+  const nameOf = (installerId: string) => roster.find((r) => r.id === installerId)?.name ?? t('plan.installer');
+  const jobName = (jobId: string) => {
+    for (const p of plans.data ?? []) for (const s of p.stops) if (s.project && s.jobs.some((j) => j.id === jobId)) return formatAddress(s.project);
+    const open = toPlan.find((j) => j.id === jobId);
+    return open ? formatAddress(open.address) : t('plan.job');
+  };
+  const warningLines = useWarningLines(nameOf, jobName);
+  const edits = usePlanEdits((edit, saved) => {
+    if (edit.kind === 'unplan') {
+      setSelected((s) => (s?.stopId === edit.routeStopId ? null : s));
+    } else if ('routeStopId' in edit.move) {
+      // The panel follows the stop when it stays on the day in view.
+      const stopId = edit.move.routeStopId;
+      const plan = saved.dayPlans.find((p) => p.stops.some((s) => s.id === stopId));
+      setSelected((s) => (s?.stopId === stopId ? (plan && plan.date === day ? { planId: plan.id, stopId } : null) : s));
+    }
+  });
+
+  const [drag, setDrag] = useState<DragItem | null>(null);
+  const [over, setOver] = useState<DropSlot | null>(null);
+  const endDrag = () => {
+    setDrag(null);
+    setOver(null);
+  };
+  const draggedStop = drag?.kind === 'stop' ? drag.stopId : undefined;
+  /** Sends the dragged stop or job to a place; dropping a stop where it already is does nothing. */
+  const dropTo = (installerId: string, toDate: string, position: number) => {
+    const item = drag;
+    endDrag();
+    if (!item) return;
+    if (item.kind === 'jobs') {
+      edits.run({ kind: 'move', move: { jobIds: item.jobIds, toInstallerId: installerId, toDate, position } });
+      return;
+    }
+    const from = plans.data?.find((p) => p.id === item.planId);
+    if (from && from.installerId === installerId && from.date === toDate && jobStops(from).findIndex((s) => s.id === item.stopId) === position) return;
+    edits.run({ kind: 'move', move: { routeStopId: item.stopId, toInstallerId: installerId, toDate, position } });
+  };
+  /** Drop handlers for a day of an installer (not for days gone by); `locate` says where in it the pointer is. */
+  const dropTarget = (key: string, installerId: string, toDate: string, locate: (e: DragEvent<HTMLElement>) => { position: number; y: number | null }): DropProps =>
+    drag && toDate >= now
+      ? {
+          onDragOver: (e) => {
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+            const slot = locate(e);
+            if (over?.key !== key || over.position !== slot.position || over.y !== slot.y) setOver({ key, ...slot });
+          },
+          onDragLeave: (e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver((o) => (o?.key === key ? null : o));
+          },
+          onDrop: (e) => {
+            e.preventDefault();
+            dropTo(installerId, toDate, locate(e).position);
+          },
+        }
+      : {};
+  /** In a timeline: the place before the first visit whose middle is below the pointer, after any started work. */
+  const slotAt = (plan: DayPlan | null, y: number) => {
+    const stops = jobStops(plan).filter((s) => s.id !== draggedStop);
+    const px = (iso: string) => (minuteOfDay(iso) - hours.start) * SCALE;
+    const position = Math.max(
+      stops.filter((s) => (px(s.plannedArrival) + px(s.plannedDeparture)) / 2 < y).length,
+      firstOpenPosition(plan, draggedStop),
     );
-    const over = overrun(plan, scheduleOf(plan.installerId));
+    const markerY = position < stops.length ? px(stops[position].plannedArrival) - 3 : stops.length ? px(stops[stops.length - 1].plannedDeparture) + 3 : y;
+    return { position, y: markerY };
+  };
+  /** At the end of a day (the week view). */
+  const lastSlot = (plan: DayPlan | undefined) => ({ position: jobStops(plan).filter((s) => s.id !== draggedStop).length, y: null });
+  const unplanTarget: DropProps =
+    drag?.kind === 'stop'
+      ? {
+          onDragOver: (e) => {
+            e.preventDefault();
+            if (over?.key !== 'to-plan') setOver({ key: 'to-plan', position: 0, y: null });
+          },
+          onDragLeave: (e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver((o) => (o?.key === 'to-plan' ? null : o));
+          },
+          onDrop: (e) => {
+            e.preventDefault();
+            endDrag();
+            edits.run({ kind: 'unplan', routeStopId: drag.stopId });
+          },
+        }
+      : {};
+
+  const warningsOf = (plan: DayPlan) => {
+    // The problems the planner accepted when changing the plan by hand, in place of the same ones counted here.
+    const accepted = plan.warnings ?? [];
+    const lines = lateJobs(plan)
+      .filter(({ job }) => !accepted.some((w) => w.code === 'DEADLINE' && w.jobId === job.id))
+      .map(({ stop, job }) =>
+        t('plan.warnLate', { address: stop.project ? `${stop.project.street} ${stop.project.houseNumber}, ${stop.project.city}` : '', date: date(job.deadline) }),
+      );
+    const over = accepted.some((w) => w.code === 'DAY_TOO_LONG') ? 0 : overrun(plan, scheduleOf(plan.installerId));
     if (over > 0) {
       const end = plan.stops.find((s) => s.type === 'END');
       lines.unshift(t('plan.warnLong', { minutes: over, end: end ? hhmm(minuteOfDay(end.plannedArrival)) : '' }));
     }
+    for (const w of accepted) lines.push(...warningLines({ ...w, installerId: plan.installerId, date: plan.date, dayPlanId: plan.id } as PlanEditWarning));
     return lines;
   };
   const warningCount = dayPlans.reduce((n, p) => n + warningsOf(p).length, 0);
@@ -234,11 +340,25 @@ export function PlanningPage() {
 
       {result && <RunResult result={result} jobs={toPlan} onClose={() => setResult(null)} />}
       <ErrorMessage error={act.error} />
+      <ErrorMessage error={edits.error} />
+      {edits.busy && (
+        <div className="alert alert-info" role="status">
+          {t('plan.edit.saving')}
+        </div>
+      )}
 
-      <div className="plan-board">
-        <ToPlan jobs={toPlan} loading={requested.isPending} error={requested.error} />
+      <div className={`plan-board${edits.busy ? ' saving' : ''}`}>
+        <ToPlan
+          jobs={toPlan}
+          loading={requested.isPending}
+          error={requested.error}
+          draggingId={drag?.kind === 'jobs' ? drag.jobIds[0] : null}
+          onDragJob={(job) => setDrag({ kind: 'jobs', jobIds: [job.id] })}
+          onDragEnd={endDrag}
+          unplan={drag?.kind === 'stop' ? { over: over?.key === 'to-plan', ...unplanTarget } : null}
+        />
 
-        <Card className="day-card" aria-label={week ? t('plan.weekPlan') : t('plan.dayPlan')}>
+        <Card className="day-card" aria-label={week ? t('plan.weekPlan') : t('plan.dayPlan')} aria-busy={edits.busy || undefined}>
           <ErrorMessage error={plans.error} />
           {plans.isPending ? (
             <Loading />
@@ -247,7 +367,20 @@ export function PlanningPage() {
           ) : shownRows.length === 0 ? (
             <Empty>{t('plan.filter.noneChosen')}</Empty>
           ) : week ? (
-            <WeekGrid monday={monday} rows={shownRows} plans={dayPlans} stonesOf={stonesOf} warningsOf={warningsOf} availabilityOf={availabilityOf} onOpen={openDay} />
+            <WeekGrid
+              monday={monday}
+              rows={shownRows}
+              plans={dayPlans}
+              stonesOf={stonesOf}
+              warningsOf={warningsOf}
+              availabilityOf={availabilityOf}
+              onOpen={openDay}
+              overKey={over?.key ?? null}
+              dropTarget={(installerId, d, plan) => dropTarget(`${installerId}|${d}`, installerId, d, () => lastSlot(plan))}
+              draggingId={draggedStop ?? null}
+              onDragStop={(plan, stop) => setDrag({ kind: 'stop', stopId: stop.id, planId: plan.id })}
+              onDragEnd={endDrag}
+            />
           ) : dayPlans.length === 0 && isWeekend(day) ? (
             <Empty>{t('plan.weekend')}</Empty>
           ) : (
@@ -274,9 +407,12 @@ export function PlanningPage() {
                   </span>
                 ))}
               </div>
-              {dayColumns.map(({ row, plan }) =>
-                plan ? (
-                  <div key={plan.id} className="day-col" style={{ backgroundSize: `100% ${60 * SCALE}px` }}>
+              {dayColumns.map(({ row, plan }) => {
+                const key = plan ? plan.id : row.id;
+                const drop = dropTarget(key, row.id, day, (e) => slotAt(plan, e.clientY - e.currentTarget.getBoundingClientRect().top));
+                const marker = over?.key === key && over.y !== null && <div className="drop-marker" style={{ top: over.y }} aria-hidden="true" />;
+                return plan ? (
+                  <div key={key} className={`day-col${over?.key === key ? ' drop-over' : ''}`} style={{ backgroundSize: `100% ${60 * SCALE}px` }} {...drop}>
                     <PlanStops
                       plan={plan}
                       start={hours.start}
@@ -284,22 +420,54 @@ export function PlanningPage() {
                       scale={SCALE}
                       selectedId={selected?.planId === plan.id ? selected.stopId : null}
                       onSelect={(stop) => setSelected({ planId: plan.id, stopId: stop.id })}
+                      onDragStart={(stop) => setDrag({ kind: 'stop', stopId: stop.id, planId: plan.id })}
+                      onDragEnd={endDrag}
+                      draggingId={draggedStop}
                     />
+                    {marker}
                   </div>
                 ) : (
                   <div
-                    key={row.id}
-                    className={`day-col${availabilityOf(row.id, day) === 'free' ? '' : ' unavailable'}`}
+                    key={key}
+                    className={`day-col${availabilityOf(row.id, day) === 'free' ? '' : ' unavailable'}${over?.key === key ? ' drop-over' : ''}`}
                     style={{ backgroundSize: `100% ${60 * SCALE}px` }}
-                  />
-                ),
-              )}
+                    {...drop}
+                  >
+                    {marker}
+                  </div>
+                );
+              })}
             </div>
           )}
         </Card>
       </div>
 
-      {!week && selectedPlan && selectedStop && <StopPanel key={selectedStop.id} plan={selectedPlan} stop={selectedStop} onClose={closePanel} />}
+      {!week && selectedPlan && selectedStop && (
+        <StopPanel
+          key={`${selectedPlan.id}-${selectedStop.id}`}
+          plan={selectedPlan}
+          stop={selectedStop}
+          onClose={closePanel}
+          edits={{
+            installers: roster.filter((r) => r.listed),
+            busy: edits.busy,
+            onMove: (target) =>
+              edits.run({ kind: 'move', move: { routeStopId: selectedStop.id, toInstallerId: target.installerId, toDate: target.date, position: target.position } }),
+            onUnplan: () => edits.run({ kind: 'unplan', routeStopId: selectedStop.id }),
+          }}
+        />
+      )}
+
+      {edits.confirm && (
+        <WarningDialog
+          edit={edits.confirm.edit}
+          lines={edits.confirm.warnings.flatMap(warningLines)}
+          busy={edits.busy}
+          error={edits.confirmError}
+          onForce={edits.force}
+          onCancel={edits.cancel}
+        />
+      )}
 
       {running && (
         <RunDialog
@@ -320,8 +488,28 @@ export function PlanningPage() {
   );
 }
 
-/** The work still to plan, by deadline: the late ones in red, today's and tomorrow's highlighted. */
-function ToPlan({ jobs, loading, error }: { jobs: Job[]; loading: boolean; error: unknown }) {
+/**
+ * The work still to plan, by deadline: the late ones in red, today's and tomorrow's highlighted.
+ * A job can be dragged to a place in a day; while a stop is dragged, the list takes it back out of its plan.
+ */
+function ToPlan({
+  jobs,
+  loading,
+  error,
+  draggingId,
+  onDragJob,
+  onDragEnd,
+  unplan,
+}: {
+  jobs: Job[];
+  loading: boolean;
+  error: unknown;
+  draggingId: string | null;
+  onDragJob: (job: Job) => void;
+  onDragEnd: () => void;
+  /** Set while a stop is dragged: the drop handlers, and whether it is above the list. */
+  unplan: (DropProps & { over: boolean }) | null;
+}) {
   const { t, label, date } = useI18n();
   const config = useConfig();
   const [q, setQ] = useState('');
@@ -339,8 +527,10 @@ function ToPlan({ jobs, loading, error }: { jobs: Job[]; loading: boolean; error
           ? { kind: 'soon', text: t('plan.tomorrow') }
           : { kind: 'later', text: date(deadline) };
 
+  const { over, ...drop } = unplan ?? { over: false };
   return (
-    <Card className="to-plan" title={t('plan.toPlan')} actions={<span className="count">{jobs.length}</span>}>
+    <Card className={`to-plan${over ? ' drop-over' : ''}`} title={t('plan.toPlan')} actions={<span className="count">{jobs.length}</span>} {...drop}>
+      {unplan && <div className="drop-unplan">↩ {t('plan.edit.dropToUnplan')}</div>}
       <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('plan.searchJobs')} aria-label={t('plan.searchJobs')} />
       <p className="muted small-text">{t('plan.toPlanHint')}</p>
       <ErrorMessage error={error} />
@@ -353,7 +543,18 @@ function ToPlan({ jobs, loading, error }: { jobs: Job[]; loading: boolean; error
           {shown.map((j) => {
             const d = due(j.deadline);
             return (
-              <li key={j.id} className={`job-card due-${d.kind}`}>
+              <li
+                key={j.id}
+                className={`job-card due-${d.kind}${draggingId === j.id ? ' dragging' : ''}`}
+                draggable
+                title={t('plan.edit.dragJob')}
+                onDragStart={(e) => {
+                  e.dataTransfer?.setData('text/plain', j.id);
+                  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+                  onDragJob(j);
+                }}
+                onDragEnd={onDragEnd}
+              >
                 <span className="job-card-icon" aria-hidden="true">
                   {EFFECT_ICON[j.effect] ?? '•'}
                 </span>
@@ -386,6 +587,7 @@ type StoneCount = { out: number; back: number; complete: boolean } | null;
 /**
  * The week: a row per installer, a column per day (Monday to Friday, and the weekend days that have a plan),
  * with the visits, the stones and the state of each day plan. A click on a day opens its timeline.
+ * A visit or a job dropped on a day goes to the end of that day.
  */
 function WeekGrid({
   monday,
@@ -395,6 +597,11 @@ function WeekGrid({
   warningsOf,
   availabilityOf,
   onOpen,
+  overKey,
+  dropTarget,
+  draggingId,
+  onDragStop,
+  onDragEnd,
 }: {
   monday: string;
   rows: InstallerRow[];
@@ -403,6 +610,12 @@ function WeekGrid({
   warningsOf: (plan: DayPlan) => string[];
   availabilityOf: (installerId: string, date: string) => Availability;
   onOpen: (date: string) => void;
+  /** The cell (`installerId|date`) something is dragged over. */
+  overKey: string | null;
+  dropTarget: (installerId: string, date: string, plan: DayPlan | undefined) => DropProps;
+  draggingId: string | null;
+  onDragStop: (plan: DayPlan, stop: PlanStop) => void;
+  onDragEnd: () => void;
 }) {
   const { t, date, time } = useI18n();
   const now = today();
@@ -437,10 +650,12 @@ function WeekGrid({
           </div>
           {days.map((d) => {
             const plan = planOf.get(`${installer.id}|${d}`);
+            const drop = dropTarget(installer.id, d, plan);
+            const overCell = overKey === `${installer.id}|${d}` ? ' drop-over' : '';
             if (!plan) {
               const away = availabilityOf(installer.id, d);
               return (
-                <div role="cell" key={d} className={`week-cell empty${away === 'free' ? '' : ' unavailable'}${d === now ? ' today' : ''}`}>
+                <div role="cell" key={d} className={`week-cell empty${away === 'free' ? '' : ' unavailable'}${d === now ? ' today' : ''}${overCell}`} {...drop}>
                   <span className="muted small-text">{t(AVAILABILITY_TEXT[away])}</span>
                 </div>
               );
@@ -451,7 +666,7 @@ function WeekGrid({
             const first = plan.stops[0];
             const last = plan.stops[plan.stops.length - 1];
             return (
-              <div role="cell" key={d} className={`week-cell${d === now ? ' today' : ''}`}>
+              <div role="cell" key={d} className={`week-cell${d === now ? ' today' : ''}${overCell}`} {...drop}>
                 <button
                   type="button"
                   className={`week-plan${plan.status === 'DRAFT' ? ' draft' : ''}`}
@@ -476,6 +691,32 @@ function WeekGrid({
                   )}
                   {warnings > 0 && <span className="week-warn">⚠ {t('plan.warningCount', { n: warnings })}</span>}
                 </button>
+                <ol className="plain week-stops">
+                  {jobStops(plan).map((stop) => {
+                    const locked = stopLocked(plan, stop);
+                    return (
+                      <li
+                        key={stop.id}
+                        className={`week-stop${locked ? ' locked' : ''}${draggingId === stop.id ? ' dragging' : ''}`}
+                        draggable={!locked}
+                        title={locked ? t(plan.status === 'DONE' ? 'plan.edit.lockedDone' : 'plan.edit.lockedStarted') : t('plan.edit.dragStop')}
+                        onDragStart={
+                          locked
+                            ? undefined
+                            : (e) => {
+                                e.dataTransfer?.setData('text/plain', stop.id);
+                                if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+                                onDragStop(plan, stop);
+                              }
+                        }
+                        onDragEnd={onDragEnd}
+                      >
+                        {locked && '🔒 '}
+                        {time(stop.plannedArrival)} {stop.project ? `${stop.project.street} ${stop.project.houseNumber}` : ''}
+                      </li>
+                    );
+                  })}
+                </ol>
               </div>
             );
           })}

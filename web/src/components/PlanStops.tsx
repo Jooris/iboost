@@ -1,11 +1,11 @@
-import type { CSSProperties, MouseEvent } from 'react';
+import type { CSSProperties, DragEvent, MouseEvent } from 'react';
 import { Link } from 'react-router';
 import { useConfig } from '../api/config';
 import type { DayPlan, PlanStop } from '../api/types';
 import { formatAddress } from '../format';
 import { useI18n } from '../i18n/i18n-context';
 import { navigationUrl } from './map';
-import { loadLine, minuteOfDay, timeWindow } from './plan';
+import { loadLine, minuteOfDay, stopLocked, timeWindow } from './plan';
 import { StatusBadge } from './ui';
 
 /** Drives shorter than this are not drawn: they would be a sliver. */
@@ -25,13 +25,18 @@ type Props = {
   onSelect?: (stop: PlanStop) => void;
   /** The stop to show as selected. */
   selectedId?: string | null;
+  /** Makes the visits draggable (in the planner); a visit whose work has started is shown locked instead. */
+  onDragStart?: (stop: PlanStop) => void;
+  onDragEnd?: () => void;
+  /** The stop being dragged, shown faded. */
+  draggingId?: string | null;
 };
 
 /**
  * A day plan as a timeline: leaving home, the drives between stops, the warehouse stop with what to load,
  * the visits with their jobs, and back home. Each block sits at its planned time and is as tall as it lasts.
  */
-export function PlanStops({ plan, start, end, scale = 1.3, flow, showNavigation, onSelect, selectedId }: Props) {
+export function PlanStops({ plan, start, end, scale = 1.3, flow, showNavigation, onSelect, selectedId, onDragStart, onDragEnd, draggingId }: Props) {
   const { t, label, time } = useI18n();
   const config = useConfig();
   const span = timeWindow([plan]);
@@ -111,15 +116,34 @@ export function PlanStops({ plan, start, end, scale = 1.3, flow, showNavigation,
           },
         };
         const address = stop.project ? formatAddress(stop.project) : '';
+        const locked = !!onDragStart && stopLocked(plan, stop);
+        const drag = onDragStart && {
+          draggable: !locked,
+          title: locked ? t(plan.status === 'DONE' ? 'plan.edit.lockedDone' : 'plan.edit.lockedStarted') : t('plan.edit.dragStop'),
+          ...(!locked && {
+            onDragStart: (e: DragEvent<HTMLLIElement>) => {
+              e.dataTransfer?.setData('text/plain', stop.id);
+              if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+              onDragStart(stop);
+            },
+            onDragEnd: () => onDragEnd?.(),
+          }),
+        };
         return [
           drive,
           <li
             key={stop.id}
-            className={`tl-item tl-blk eff-${effectOf(stop).toLowerCase()}${onSelect ? ' tl-selectable' : ''}${selectedId === stop.id ? ' selected' : ''}`}
+            className={`tl-item tl-blk eff-${effectOf(stop).toLowerCase()}${onSelect ? ' tl-selectable' : ''}${selectedId === stop.id ? ' selected' : ''}${locked ? ' tl-locked' : ''}${draggingId === stop.id ? ' dragging' : ''}`}
             style={place(arrival, departure, 34)}
             tabIndex={0}
             {...select}
+            {...drag}
           >
+            {locked && (
+              <span className="tl-lock" role="img" aria-label={t('plan.edit.locked')}>
+                🔒
+              </span>
+            )}
             {when}
             {stop.project && (
               <>
