@@ -18,18 +18,24 @@ export const navigationUrl = (p: LatLng) => `https://www.google.com/maps/dir/?ap
 /** The same, in Waze. */
 export const wazeUrl = (p: LatLng) => `https://waze.com/ul?ll=${p.lat},${p.lng}&navigate=yes`;
 
-/** Map markers and route line of a day plan. */
+const samePlace = (a: LatLng, b: LatLng) => a.lat === b.lat && a.lng === b.lng;
+
+/**
+ * Map markers and route line of a day plan: jobs numbered in order, warehouses "W", and the
+ * installer's home "H", where the day starts and ends (one marker when both are the same place).
+ */
 export function planGeometry(plan: DayPlan): { markers: MapMarker[]; route: LatLng[] } {
   const markers: MapMarker[] = [];
   const route: LatLng[] = [];
   let n = 0;
   for (const stop of plan.stops) {
-    const p = stop.project?.location ?? stop.warehouse?.location;
-    if (p) {
-      route.push(p);
-      if (stop.type === 'JOB') markers.push({ position: p, kind: 'job', label: String(++n) });
-      else markers.push({ position: p, kind: 'warehouse', label: 'W' });
-    }
+    const atHome = stop.type === 'START' || stop.type === 'END';
+    const p = atHome ? (plan.home ?? stop.warehouse?.location) : (stop.project?.location ?? stop.warehouse?.location);
+    if (!p) continue;
+    route.push(p);
+    if (stop.type === 'JOB') markers.push({ position: p, kind: 'job', label: String(++n) });
+    else if (!atHome) markers.push({ position: p, kind: 'warehouse', label: 'W' });
+    else if (!markers.some((m) => m.kind === 'home' && samePlace(m.position, p))) markers.push({ position: p, kind: 'home', label: 'H' });
   }
   return { markers, route };
 }
