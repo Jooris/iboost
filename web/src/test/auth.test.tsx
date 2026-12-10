@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { useAuth } from '../auth/auth-context';
 import { SetPasswordPage, SignInPage } from '../pages/AuthPages';
 import { fakeApi, renderApp } from './render';
 
@@ -25,7 +26,22 @@ describe('sign-in', () => {
     expect(await screen.findByText('projects page')).toBeInTheDocument();
     expect(calls.find((c) => c.path === '/api/auth/sign-in')?.body).toEqual({ email: 'an@immo.be', password: 'correct horse battery' });
   });
+
+  it('is signed in on the page it goes to', async () => {
+    fakeApi({ 'GET /api/auth/me': [401, {}], 'POST /api/auth/sign-in': [200, agent] });
+    renderApp(<SignInPage />, { path: '/sign-in', routes: [['/projects', <SignedInAs key="projects" />]] });
+    await userEvent.type(await screen.findByLabelText('E-mail'), 'an@immo.be');
+    await userEvent.type(screen.getByLabelText('Wachtwoord'), 'correct horse battery');
+    await userEvent.click(screen.getByRole('button', { name: 'Aanmelden' }));
+    expect(await screen.findByText('signed in as An')).toBeInTheDocument();
+  });
 });
+
+/** What a protected page sees of the signed-in user. */
+function SignedInAs() {
+  const { user } = useAuth();
+  return <p>{user ? `signed in as ${user.firstName}` : 'signed out'}</p>;
+}
 
 describe('set password', () => {
   it('sends the token from the link with the new password', async () => {
