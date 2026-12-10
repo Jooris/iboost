@@ -15,9 +15,9 @@ function SignedIn({ children }: { children: ReactNode }) {
 
 const linksIn = (nav: HTMLElement) => within(nav).getAllByRole('link').map((a) => a.textContent);
 
-async function renderAs(role: string, path = '/') {
+async function renderAs(role: string, path = '/', pattern?: string) {
   fakeApi({ 'GET /api/auth/me': [200, person(role)], 'POST /api/auth/sign-out': [204, null] });
-  renderApp(<SignedIn><Layout /></SignedIn>, { path, routes: [['/sign-in', <p key="sign-in">sign-in page</p>]] });
+  renderApp(<SignedIn><Layout /></SignedIn>, { path, pattern, routes: [['/sign-in', <p key="sign-in">sign-in page</p>]] });
   return screen.findByRole('navigation', { name: 'Menu' });
 }
 
@@ -76,5 +76,32 @@ describe('sidebar', () => {
     expect(button).toHaveAttribute('aria-expanded', 'true');
     await userEvent.keyboard('{Escape}');
     expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('closes the menu when a link in it is followed', async () => {
+    const nav = await renderAs('PLANNER', '/planning', '/*');
+    const button = screen.getByRole('button', { name: 'Menu openen of sluiten' });
+    await userEvent.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(within(nav).getByRole('link', { name: 'Taken' }));
+    expect(within(nav).getByRole('link', { name: 'Taken' })).toHaveClass('active');
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('closes the menu when a link outside it is followed', async () => {
+    await renderAs('PLANNER', '/jobs', '/*');
+    const button = screen.getByRole('button', { name: 'Menu openen of sluiten' });
+    await userEvent.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'ImmoBoost' }));
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('keeps the menu open while the page stays the same', async () => {
+    const nav = await renderAs('PLANNER', '/jobs', '/*');
+    const button = screen.getByRole('button', { name: 'Menu openen of sluiten' });
+    await userEvent.click(button);
+    await userEvent.click(within(nav).getByRole('link', { name: 'Taken' }));
+    expect(button).toHaveAttribute('aria-expanded', 'true');
   });
 });
