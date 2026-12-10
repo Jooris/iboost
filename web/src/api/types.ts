@@ -187,7 +187,25 @@ export interface DayPlan {
   warnings?: DayPlanWarning[];
   /** Last change by hand while published. */
   changedAt?: string | null;
+  /** When the installer last confirmed seeing the plan (POST /day-plans/:id/seen). */
+  installerSeenAt?: string | null;
+  /** Changes since then, one per stop; empty when there is nothing new. */
+  unseenChanges?: DayPlanChangeNotice[];
   stops: PlanStop[];
+}
+
+/** A stop added to, taken out of, or moved in a published plan since the installer last looked. */
+export interface DayPlanChangeNotice {
+  kind: 'STOP_ADDED' | 'STOP_REMOVED' | 'STOP_RESCHEDULED';
+  routeStopId: string | null;
+  projectId: string | null;
+  jobIds: string[];
+  project: Address | null;
+  previousArrival: string | null;
+  plannedArrival: string | null;
+  previousPosition: number | null;
+  position: number | null;
+  changedAt: string;
 }
 
 /** A problem with a day plan; `code` picks the translated text, the numbers go in it. */

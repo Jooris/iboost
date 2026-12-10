@@ -317,7 +317,19 @@ they go back to the default `REQUESTED` status, without installer or date.
 **Published plans record what changed**, for the installer's notification: the plan's
 `changed_at`, and in `day_plan_changes` a row per stop added, removed, or moved in time or
 order. After the change is saved, a `DayPlanChanged` event (`day-plan.changed`) goes out per
-published plan, with the installer, the date and the changes.
+published plan, with the installer, the date and the changes. That event is the one place "the
+plan changed" comes from: a push notification later hooks in there.
+
+**The installer sees it in the app** until they confirm it. `GET /day-plans` gives each plan
+`installerSeenAt` and `unseenChanges`: the changes made after the installer last confirmed
+(all of them if never), folded into one per stop (added then moved is still added, added then
+taken out again is nothing) with the stop's address. On "My day" a notice lists them ("New:
+Kerkstraat 12, 9000 Gent at 10:30", "Gone: Stationslaan 4, …") with a **Seen** button
+(`POST /day-plans/:id/seen`, only the plan's own installer; another installer gets 404), and
+the stops added or moved carry a tag. The menu counts the plans from today on with unseen
+changes. The page fetches again on focus and every two minutes. The planner's column head shows
+"Not seen yet", or who saw it when. A plan taken away whole (its last stop taken out) is simply
+gone from the installer's list.
 
 Van contents at the start of a changed day are the van's stock now (as for a planning run's
 first day). Not yet: checking warehouse stock against the loads, breaks.

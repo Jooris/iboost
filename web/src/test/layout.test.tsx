@@ -32,6 +32,14 @@ describe('sidebar', () => {
     expect(screen.queryByRole('navigation', { name: 'Beheer' })).not.toBeInTheDocument();
   });
 
+  it('counts the changed plans an installer has not seen yet by "Mijn dag"', async () => {
+    const plan = (id: string, changes: number) => ({ id, status: 'PUBLISHED', unseenChanges: Array.from({ length: changes }, () => ({ kind: 'STOP_ADDED' })) });
+    fakeApi({ 'GET /api/auth/me': [200, person('INSTALLER')], 'GET /api/day-plans': [200, [plan('a', 2), plan('b', 0), plan('c', 1)]] });
+    renderApp(<SignedIn><Layout /></SignedIn>);
+    const nav = await screen.findByRole('navigation', { name: 'Menu' });
+    expect(await within(nav).findByText('2 gewijzigde planningen nog niet gezien')).toBeInTheDocument();
+  });
+
   it('shows the office planning, review, jobs and projects, with the administration sections they may use', async () => {
     const nav = await renderAs('PLANNER');
     expect(within(nav).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/planning', '/review', '/jobs', '/projects']);
