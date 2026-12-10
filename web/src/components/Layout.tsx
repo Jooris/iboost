@@ -12,7 +12,7 @@ import { ThemeToggle } from './ThemeToggle';
 type MenuItem = { to: string; key: MessageKey; icon: string };
 
 /** The main menu of each role: immo company, installer, or office (planner and administrator). */
-export function menuFor(role: Role): MenuItem[] {
+function menuFor(role: Role): MenuItem[] {
   if (isImmo(role)) return [{ to: '/projects', key: 'nav.projects', icon: '🏠' }];
   if (role === 'INSTALLER') return [{ to: '/my-day', key: 'nav.myDay', icon: '📅' }];
   return [
@@ -39,8 +39,13 @@ export function Layout() {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
 
-  // A link was followed: fold the menu away again (narrow screens only show it on demand).
-  useEffect(() => setOpen(false), [pathname]);
+  // Another page opened, by the menu or any other link: fold the menu away again (narrow screens
+  // only show it on demand). Adjusted while rendering, as React advises, rather than in an effect.
+  const [shownPath, setShownPath] = useState(pathname);
+  if (shownPath !== pathname) {
+    setShownPath(pathname);
+    setOpen(false);
+  }
 
   useEffect(() => {
     if (!open) return;
