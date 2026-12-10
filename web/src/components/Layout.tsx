@@ -4,6 +4,7 @@ import type { Locale, Role } from '../api/types';
 import { useAuth, useUser } from '../auth/auth-context';
 import { isImmo } from '../auth/roles';
 import { adminSectionsFor } from '../pages/admin/admin-shared';
+import { useApprovals } from '../pages/approvals';
 import { useI18n } from '../i18n/i18n-context';
 import type { MessageKey } from '../i18n/messages';
 import { ThemeToggle } from './ThemeToggle';
@@ -12,7 +13,11 @@ type MenuItem = { to: string; key: MessageKey; icon: string };
 
 /** The main menu of each role: immo company, installer, or office (planner and administrator). */
 export function menuFor(role: Role): MenuItem[] {
-  if (isImmo(role)) return [{ to: '/projects', key: 'nav.projects', icon: '🏠' }];
+  if (isImmo(role))
+    return [
+      { to: '/projects', key: 'nav.projects', icon: '🏠' },
+      { to: '/approvals', key: 'nav.approvals', icon: '✅' },
+    ];
   if (role === 'INSTALLER') return [{ to: '/my-day', key: 'nav.myDay', icon: '📅' }];
   return [
     { to: '/planning', key: 'nav.planning', icon: '📅' },
@@ -49,6 +54,8 @@ export function Layout() {
   }, [open]);
 
   const admin = adminSectionsFor(user.role);
+  // How many jobs wait for the immo user's approval: shown next to the inbox in the menu.
+  const approvals = useApprovals(user.role, { enabled: isImmo(user.role) }).rows.length;
 
   return (
     <div className={`shell${open ? ' menu-open' : ''}`}>
@@ -105,6 +112,11 @@ export function Layout() {
                 {item.icon}
               </span>
               {t(item.key)}
+              {item.to === '/approvals' && approvals > 0 && (
+                <span className="nav-count" aria-label={t('approvals.count', { n: approvals })}>
+                  {approvals}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>

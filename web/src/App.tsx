@@ -19,6 +19,7 @@ const ProjectDetailPage = page(() => import('./pages/ProjectDetailPage'), 'Proje
 const ProjectNewPage = page(() => import('./pages/ProjectNewPage'), 'ProjectNewPage');
 const ProjectsPage = page(() => import('./pages/ProjectsPage'), 'ProjectsPage');
 const ReviewPage = page(() => import('./pages/ReviewPage'), 'ReviewPage');
+const ApprovalsPage = page(() => import('./pages/ApprovalsPage'), 'ApprovalsPage');
 const AdminLayout = page(() => import('./pages/admin/AdminLayout'), 'AdminLayout');
 const UsersAdmin = page(() => import('./pages/admin/UsersAdmin'), 'UsersAdmin');
 const CompaniesAdmin = page(() => import('./pages/admin/CompaniesAdmin'), 'CompaniesAdmin');
@@ -98,6 +99,7 @@ export function App() {
           <Route path="jobs" element={<RequireAuth roles={OFFICE}><JobsPage /></RequireAuth>} />
           <Route path="jobs/:id" element={<JobPage />} />
           <Route path="review" element={<RequireAuth roles={OFFICE}><ReviewPage /></RequireAuth>} />
+          <Route path="approvals" element={<RequireAuth roles={IMMO}><ApprovalsPage /></RequireAuth>} />
           <Route path="planning" element={<RequireAuth roles={OFFICE}><PlanningPage /></RequireAuth>} />
           <Route path="my-day" element={<RequireAuth roles={['INSTALLER']}><MyDayPage /></RequireAuth>} />
           <Route path="admin" element={<AdminLayout />}>

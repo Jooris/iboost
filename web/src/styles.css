@@ -138,6 +138,8 @@ p { margin: 0.4rem 0; }
 }
 .nav-item:hover { background: var(--hover); }
 .nav-item.active { background: var(--accent-soft); color: var(--accent-text); border-left-color: var(--accent); }
+/* How many items wait behind a menu entry (the approval inbox). */
+.nav-count { margin-left: auto; min-width: 1.4rem; padding: 0 0.4rem; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 0.75rem; font-weight: 700; line-height: 1.4rem; text-align: center; }
 .nav-icon { width: 1.3rem; text-align: center; flex: none; }
 .mobile-bar, .sidebar-backdrop { display: none; }
 .content { width: 100%; max-width: 1280px; margin: 0 auto; padding: 1.25rem 1.5rem; padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); min-width: 0; }
@@ -587,6 +589,7 @@ td.minus { color: var(--danger); }
 .timeline-dot { position: absolute; left: -1.5rem; top: 0.2rem; width: 0.95rem; height: 0.95rem; border-radius: 50%; background: var(--line-strong); }
 .timeline-head { display: flex; justify-content: space-between; gap: 0.5rem; align-items: center; }
 .timeline .steps { margin: 0.4rem 0; }
+.timeline .steps .photos { margin: 0.4rem 0 0.6rem; }
 .timeline .photos { margin-top: 0.4rem; }
 
 /* New project: steps */
