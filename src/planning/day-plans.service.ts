@@ -156,6 +156,7 @@ export class DayPlansService {
         installerLastName: users.lastName,
         vanId: dayPlans.vanId,
         licensePlate: vans.licensePlate,
+        homeLocation: vans.location,
         totalDriveSeconds: dayPlans.totalDriveSeconds,
         totalDistanceMeters: dayPlans.totalDistanceMeters,
         warnings: dayPlans.warnings,
@@ -267,9 +268,11 @@ export class DayPlansService {
         return { ...change, changedAt: createdAt, project: street === null ? null : { street, houseNumber, box, postalCode, city } };
       });
 
-    return plans.map(({ installerName, installerLastName, ...plan }) => ({
+    return plans.map(({ installerName, installerLastName, homeLocation, ...plan }) => ({
       ...plan,
       installerName: `${installerName} ${installerLastName}`,
+      /** The van's home base, where the day starts and ends (the START and END stops). */
+      home: toLatLng(homeLocation),
       /** Stops added, removed or moved since the installer last confirmed seeing the plan. */
       unseenChanges: unseenOf(plan.id),
       stops: stops

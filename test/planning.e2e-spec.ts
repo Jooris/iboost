@@ -8,7 +8,7 @@ import { createTestApp, type TestApp } from './support/test-app.js';
 
 type Config = { lists: Record<string, { id: string; code: string }[]> };
 type Stop = { type: string; jobs: { id: string; statusCode: string }[]; loads: { sku: string; quantity: number }[]; plannedArrival: string };
-type Plan = { id: string; date: string; status: string; installerId: string; stops: Stop[] };
+type Plan = { id: string; date: string; status: string; installerId: string; home: { lat: number; lng: number } | null; stops: Stop[] };
 
 describe('Planning (e2e)', () => {
   let t: TestApp;
@@ -128,6 +128,8 @@ describe('Planning (e2e)', () => {
     expect(plan.status).toBe('DRAFT');
     // The van is empty: first to the warehouse for the panel and blocks.
     expect(plan.stops.map((s) => s.type)).toEqual(['START', 'WAREHOUSE', 'JOB', 'END']);
+    // The day starts and ends at the van's home base.
+    expect(plan.home).toEqual({ lat: 51.05, lng: 3.72 });
     expect(plan.stops[1].loads.map((l) => `${l.quantity} ${l.sku}`)).toEqual(['1 A-PANEL', '4 BLOCK']);
     expect(plan.stops[2].jobs.map((j) => j.id)).toEqual([jobId]);
     expect(new Date(plan.stops[0].plannedArrival)).toEqual(zonedInstant(addDays(monday, 1), secondsOfDay('07:30'), 'Europe/Brussels'));

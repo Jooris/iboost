@@ -180,6 +180,8 @@ export interface DayPlan {
   installerId: string;
   installerName: string;
   licensePlate: string;
+  /** The van's home base, where the day starts and ends (the START and END stops). */
+  home?: LatLng | null;
   totalDriveSeconds: number | null;
   totalDistanceMeters: number | null;
   // Always sent by the API; optional so the existing test fixtures stay valid.
