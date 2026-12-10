@@ -15,9 +15,9 @@ function SignedIn({ children }: { children: ReactNode }) {
 
 const linksIn = (nav: HTMLElement) => within(nav).getAllByRole('link').map((a) => a.textContent);
 
-async function renderAs(role: string, path = '/') {
+async function renderAs(role: string, path = '/', pattern?: string) {
   fakeApi({ 'GET /api/auth/me': [200, person(role)], 'POST /api/auth/sign-out': [204, null] });
-  renderApp(<SignedIn><Layout /></SignedIn>, { path, routes: [['/sign-in', <p key="sign-in">sign-in page</p>]] });
+  renderApp(<SignedIn><Layout /></SignedIn>, { path, pattern, routes: [['/sign-in', <p key="sign-in">sign-in page</p>]] });
   return screen.findByRole('navigation', { name: 'Menu' });
 }
 
@@ -30,6 +30,14 @@ describe('sidebar', () => {
   it('shows an installer their day', async () => {
     expect(linksIn(await renderAs('INSTALLER'))).toEqual(['📅Mijn dag']);
     expect(screen.queryByRole('navigation', { name: 'Beheer' })).not.toBeInTheDocument();
+  });
+
+  it('counts the changed plans an installer has not seen yet by "Mijn dag"', async () => {
+    const plan = (id: string, changes: number) => ({ id, status: 'PUBLISHED', unseenChanges: Array.from({ length: changes }, () => ({ kind: 'STOP_ADDED' })) });
+    fakeApi({ 'GET /api/auth/me': [200, person('INSTALLER')], 'GET /api/day-plans': [200, [plan('a', 2), plan('b', 0), plan('c', 1)]] });
+    renderApp(<SignedIn><Layout /></SignedIn>);
+    const nav = await screen.findByRole('navigation', { name: 'Menu' });
+    expect(await within(nav).findByText('2 gewijzigde planningen nog niet gezien')).toBeInTheDocument();
   });
 
   it('shows the office planning, review, jobs and projects, with the administration sections they may use', async () => {
@@ -68,5 +76,32 @@ describe('sidebar', () => {
     expect(button).toHaveAttribute('aria-expanded', 'true');
     await userEvent.keyboard('{Escape}');
     expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('closes the menu when a link in it is followed', async () => {
+    const nav = await renderAs('PLANNER', '/planning', '/*');
+    const button = screen.getByRole('button', { name: 'Menu openen of sluiten' });
+    await userEvent.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(within(nav).getByRole('link', { name: 'Taken' }));
+    expect(within(nav).getByRole('link', { name: 'Taken' })).toHaveClass('active');
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('closes the menu when a link outside it is followed', async () => {
+    await renderAs('PLANNER', '/jobs', '/*');
+    const button = screen.getByRole('button', { name: 'Menu openen of sluiten' });
+    await userEvent.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'ImmoBoost' }));
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('keeps the menu open while the page stays the same', async () => {
+    const nav = await renderAs('PLANNER', '/jobs', '/*');
+    const button = screen.getByRole('button', { name: 'Menu openen of sluiten' });
+    await userEvent.click(button);
+    await userEvent.click(within(nav).getByRole('link', { name: 'Taken' }));
+    expect(button).toHaveAttribute('aria-expanded', 'true');
   });
 });

@@ -102,6 +102,6 @@ describe('approval inbox', () => {
   it('shows the count next to the inbox in the menu', async () => {
     backend();
     renderApp(<SignedIn><Layout /></SignedIn>, { path: '/' });
-    expect(await screen.findByLabelText('1 wachten op goedkeuring')).toHaveTextContent('1');
+    expect(await screen.findByText('1 wachten op goedkeuring')).toBeInTheDocument();
   });
 });

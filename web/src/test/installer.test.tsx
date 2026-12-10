@@ -4,9 +4,10 @@ import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import type { DayPlan } from '../api/types';
 import { useAuth } from '../auth/auth-context';
-import { today } from '../dates';
+import { addDays, today } from '../dates';
 import { JobPage } from '../pages/JobPage';
 import { MyDayPage } from '../pages/MyDayPage';
+import { SeenState } from '../pages/PlanningPage';
 import { fakeApi, renderApp } from './render';
 
 const installer = { id: 'inst1', email: 'jo@immoboost.be', firstName: 'Jo', lastName: 'Plaatser', role: 'INSTALLER', locale: 'nl', immoCompanyId: null };
@@ -78,11 +79,98 @@ describe('my day', () => {
     expect(within(link).getByText(/Gepland 08:05/)).toBeInTheDocument();
   });
 
+  it('tells the installer their plan changed, tags the stop, and hides the notice once seen', async () => {
+    const changed: DayPlan = {
+      ...plan,
+      changedAt: at('06:30'),
+      installerSeenAt: null,
+      unseenChanges: [
+        { kind: 'STOP_ADDED', routeStopId: 's2', projectId: 'pr1', jobIds: ['j1'], project: { street: 'Kerkstraat', houseNumber: '1', box: null, postalCode: '9000', city: 'Gent' }, previousArrival: null, plannedArrival: at('08:05'), previousPosition: null, position: 0, changedAt: at('06:30') },
+        { kind: 'STOP_REMOVED', routeStopId: 'gone', projectId: 'pr2', jobIds: ['j2'], project: { street: 'Stationslaan', houseNumber: '4', box: null, postalCode: '9000', city: 'Gent' }, previousArrival: at('10:00'), plannedArrival: null, previousPosition: 1, position: null, changedAt: at('06:30') },
+      ],
+    };
+    let seen = false;
+    const calls = fakeApi({
+      'GET /api/auth/me': [200, installer],
+      'GET /api/config': [200, config],
+      'GET /api/day-plans': () => [200, [seen ? { ...changed, unseenChanges: [], installerSeenAt: at('07:00') } : changed]],
+      'POST /api/day-plans/p1/seen': () => {
+        seen = true;
+        return [200, { ...changed, unseenChanges: [], installerSeenAt: at('07:00') }];
+      },
+    });
+    renderApp(<MyDayPage />, { path: '/my-day' });
+
+    const notice = await screen.findByRole('alert');
+    expect(notice).toHaveTextContent(/Je planning voor .+ is gewijzigd/);
+    expect(within(notice).getByText('Nieuw: Kerkstraat 1, 9000 Gent om 08:05')).toBeInTheDocument();
+    expect(within(notice).getByText('Weg: Stationslaan 4, 9000 Gent')).toBeInTheDocument();
+    // The new stop is tagged on the timeline.
+    const card = await screen.findByRole('link', { name: /Taak openen: Plaatsen, Kerkstraat 1/ });
+    expect(within(card).getByText('Nieuw')).toBeInTheDocument();
+
+    await userEvent.click(within(notice).getByRole('button', { name: /Gezien/ }));
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/api/day-plans/p1/seen')).toBe(true);
+    expect(within(screen.getByRole('link', { name: /Taak openen: Plaatsen, Kerkstraat 1/ })).queryByText('Nieuw')).not.toBeInTheDocument();
+  });
+
+  it('shows no notice when nothing changed', async () => {
+    fakeApi({ 'GET /api/auth/me': [200, installer], 'GET /api/config': [200, config], 'GET /api/day-plans': [200, [{ ...plan, unseenChanges: [] }]] });
+    renderApp(<MyDayPage />, { path: '/my-day' });
+    await screen.findByRole('link', { name: /Taak openen/ });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('opens the day in the address, as a push notification links to it', async () => {
+    const later = addDays(day, 3);
+    fakeApi({ 'GET /api/auth/me': [200, installer], 'GET /api/config': [200, config], 'GET /api/day-plans': [200, [{ ...plan, date: later }]] });
+    const asked: string[] = [];
+    const answer = globalThis.fetch;
+    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      asked.push(String(input));
+      return answer(input, init);
+    }) as typeof fetch;
+    renderApp(<MyDayPage />, { path: `/my-day?date=${later}` });
+    await screen.findByRole('link', { name: /Taak openen/ });
+    expect(asked).toContain(`/api/day-plans?from=${later}&to=${later}`);
+    expect(screen.queryByText(/Vandaag/)).not.toBeInTheDocument();
+  });
+
   it('never shows a draft', async () => {
     fakeApi({ 'GET /api/auth/me': [200, installer], 'GET /api/config': [200, config], 'GET /api/day-plans': [200, [{ ...plan, status: 'DRAFT' }]] });
     renderApp(<MyDayPage />, { path: '/my-day' });
     expect(await screen.findByText('Geen gepubliceerde planning voor deze dag.', { selector: 'p' })).toBeInTheDocument();
     expect(screen.queryByText(/Depot Gent/)).not.toBeInTheDocument();
+  });
+});
+
+describe('seen by the installer, for the planner', () => {
+  const show = async (p: DayPlan) => {
+    fakeApi({ 'GET /api/auth/me': [200, planner] });
+    const { container } = renderApp(
+      <SignedIn>
+        <SeenState plan={p} />
+        <span>ready</span>
+      </SignedIn>,
+    );
+    await screen.findByText('ready');
+    return container;
+  };
+
+  it('says nothing about a plan not changed since publishing', async () => {
+    expect((await show(plan)).querySelector('.seen-state')).toBeNull();
+  });
+
+  it('says a change is not seen yet, and who saw it when', async () => {
+    const change = { kind: 'STOP_REMOVED' as const, routeStopId: 'x', projectId: null, jobIds: [], project: null, previousArrival: null, plannedArrival: null, previousPosition: 0, position: null, changedAt: at('06:30') };
+    await show({ ...plan, changedAt: at('06:30'), installerSeenAt: null, unseenChanges: [change] });
+    expect(screen.getByText('Nog niet gezien')).toBeInTheDocument();
+  });
+
+  it('says who saw it, and when', async () => {
+    await show({ ...plan, changedAt: at('06:30'), installerSeenAt: at('08:12'), unseenChanges: [] });
+    expect(screen.getByText('Gezien door Jo om 08:12')).toBeInTheDocument();
   });
 });
 

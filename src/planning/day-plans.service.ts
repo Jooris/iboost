@@ -1,10 +1,12 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, asc, eq, gte, inArray, lte, ne } from 'drizzle-orm';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { and, asc, eq, gte, inArray, lte, ne, sql } from 'drizzle-orm';
 import type { Actor } from '../auth/actor.js';
 import { toLatLng } from '../common/geo.js';
 import type { Database, Tx } from '../db/database.js';
 import {
+  dayPlanChanges,
   dayPlans,
   immoCompanies,
   items,
@@ -22,7 +24,9 @@ import {
 import { JobStatusService } from '../jobs/job-status.service.js';
 import { defaultJobStatusId } from '../jobs/phase-defaults.js';
 import { WorkflowError } from '../workflow/workflow-error.js';
+import { DayPlanPublished } from './day-plan-changed.event.js';
 import type { ListDayPlans } from './planning.schemas.js';
+import { netChanges } from './unseen-changes.js';
 
 /**
  * Day plans: drafts made by the planner, published to the installer. Publishing moves the
@@ -33,6 +37,7 @@ export class DayPlansService {
   constructor(
     @InjectDrizzle() private readonly db: Database,
     private readonly jobStatus: JobStatusService,
+    private readonly events: EventEmitter2,
   ) {}
 
   list(actor: Actor, query: ListDayPlans) {
@@ -57,9 +62,14 @@ export class DayPlansService {
     return plan;
   }
 
+  /** Plans by id, as list() gives them (for the planner). */
+  byIds(ids: string[]) {
+    return ids.length > 0 ? this.load(this.db, inArray(dayPlans.id, ids)) : Promise.resolve([]);
+  }
+
   /** Sends the plan to the installer. Jobs that were cancelled or changed meanwhile are left out. */
   async publish(actor: Actor, id: string) {
-    await this.db.transaction(async (tx) => {
+    const plan = await this.db.transaction(async (tx) => {
       const plan = await this.lock(tx, id, 'DRAFT', 'Only a draft can be published');
       const planned = await defaultJobStatusId(tx, 'PLANNED');
       for (const job of await this.jobsOf(tx, id)) {
@@ -71,7 +81,9 @@ export class DayPlansService {
         await tx.update(jobs).set({ assignedInstallerId: plan.installerId, plannedDate: plan.date }).where(eq(jobs.id, job.id));
       }
       await tx.update(dayPlans).set({ status: 'PUBLISHED' }).where(eq(dayPlans.id, id));
+      return plan;
     });
+    this.events.emit(DayPlanPublished.event, new DayPlanPublished(id, plan.installerId, plan.date, actor.id));
     return this.get(actor, id);
   }
 
@@ -90,6 +102,20 @@ export class DayPlansService {
       }
       await tx.update(dayPlans).set({ status: 'DRAFT' }).where(eq(dayPlans.id, id));
     });
+    return this.get(actor, id);
+  }
+
+  /**
+   * The installer confirms they saw their plan as it is now: the changes made so far are no
+   * longer flagged. Only their own published plan; anyone else's is "not found".
+   */
+  async markSeen(actor: Actor, id: string) {
+    const [plan] = await this.db
+      .update(dayPlans)
+      .set({ installerSeenAt: sql`now()` })
+      .where(and(eq(dayPlans.id, id), eq(dayPlans.installerId, actor.id), ne(dayPlans.status, 'DRAFT')))
+      .returning({ id: dayPlans.id });
+    if (!plan) throw new NotFoundException('Day plan not found');
     return this.get(actor, id);
   }
 
@@ -132,6 +158,9 @@ export class DayPlansService {
         licensePlate: vans.licensePlate,
         totalDriveSeconds: dayPlans.totalDriveSeconds,
         totalDistanceMeters: dayPlans.totalDistanceMeters,
+        warnings: dayPlans.warnings,
+        changedAt: dayPlans.changedAt,
+        installerSeenAt: dayPlans.installerSeenAt,
       })
       .from(dayPlans)
       .innerJoin(users, eq(users.id, dayPlans.installerId))
@@ -204,9 +233,45 @@ export class DayPlansService {
         ])
       : [[], []];
 
+    // Changes to published plans the installer hasn't confirmed seeing yet (all of them if never seen).
+    const changes = await db
+      .select({
+        dayPlanId: dayPlanChanges.dayPlanId,
+        kind: dayPlanChanges.kind,
+        routeStopId: dayPlanChanges.routeStopId,
+        projectId: dayPlanChanges.projectId,
+        jobIds: dayPlanChanges.jobIds,
+        previousArrival: dayPlanChanges.previousArrival,
+        plannedArrival: dayPlanChanges.plannedArrival,
+        previousPosition: dayPlanChanges.previousPosition,
+        position: dayPlanChanges.position,
+        createdAt: dayPlanChanges.createdAt,
+        street: projects.street,
+        houseNumber: projects.houseNumber,
+        box: projects.box,
+        postalCode: projects.postalCode,
+        city: projects.city,
+      })
+      .from(dayPlanChanges)
+      .innerJoin(dayPlans, eq(dayPlans.id, dayPlanChanges.dayPlanId))
+      .leftJoin(projects, eq(projects.id, dayPlanChanges.projectId))
+      .where(
+        and(
+          inArray(dayPlanChanges.dayPlanId, planIds),
+          sql`${dayPlanChanges.createdAt} > coalesce(${dayPlans.installerSeenAt}, '-infinity'::timestamptz)`,
+        ),
+      );
+    const unseenOf = (planId: string) =>
+      netChanges(changes.filter((c) => c.dayPlanId === planId)).map((c) => {
+        const { dayPlanId: _plan, createdAt, street, houseNumber, box, postalCode, city, ...change } = c;
+        return { ...change, changedAt: createdAt, project: street === null ? null : { street, houseNumber, box, postalCode, city } };
+      });
+
     return plans.map(({ installerName, installerLastName, ...plan }) => ({
       ...plan,
       installerName: `${installerName} ${installerLastName}`,
+      /** Stops added, removed or moved since the installer last confirmed seeing the plan. */
+      unseenChanges: unseenOf(plan.id),
       stops: stops
         .filter((s) => s.dayPlanId === plan.id)
         .map(({ dayPlanId: _plan, location, warehouseLocation, street, houseNumber, box, postalCode, city, accessNotes, immoCompany, warehouseName, ...stop }) => ({

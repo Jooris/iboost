@@ -45,3 +45,27 @@ export const listDayPlansSchema = z
   })
   .refine(withinRange, { path: ['to'], message: `At most ${MAX_DAYS} days, not before the start` });
 export type ListDayPlans = z.infer<typeof listDayPlansSchema>;
+
+const moveTarget = {
+  toInstallerId: z.uuid(),
+  toDate: isoDate,
+  /** 0-based place among the job stops of the target plan (without the stop being moved). */
+  position: z.int().min(0),
+  /** Save even when there are warnings. */
+  force: z.boolean().optional(),
+};
+
+/** A stop already in a plan, or open jobs (one project) planned by hand. */
+export const planningMoveSchema = z.union([
+  z.strictObject({ routeStopId: z.uuid(), ...moveTarget }),
+  z.strictObject({ jobIds: z.array(z.uuid()).min(1).max(50), ...moveTarget }),
+]);
+export type PlanningMove = z.infer<typeof planningMoveSchema>;
+
+export const unplanStopSchema = z.strictObject({
+  force: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true'),
+});
+export type UnplanStop = z.infer<typeof unplanStopSchema>;

@@ -4,6 +4,24 @@ export interface DaySimulation {
   route: PlannedRoute;
   /** Driving seconds plus lateness penalties. */
   cost: number;
+  /** What is wrong with the day; only ever filled in lenient mode. */
+  issues: DayIssue[];
+}
+
+/** A problem with a day driven in lenient mode. */
+export type DayIssue =
+  /** Back home after the end of the working window. */
+  | { code: 'DAY_TOO_LONG'; minutesLate: number }
+  /** At its fullest, the van holds this much more than it can carry. */
+  | { code: 'VAN_OVER_CAPACITY'; excessLiters: number; excessKg: number };
+
+export interface SimulateOptions {
+  /**
+   * Drive the whole day in the given order whatever happens: past the working hours, and with
+   * more in the van than fits (what the next job needs is loaded regardless). The problems come
+   * back as `issues` instead of a null result. Needs a working window for the date.
+   */
+  lenient?: boolean;
 }
 
 const DAY_MS = 86_400_000;
@@ -44,13 +62,16 @@ function afterJob(inv: Quantities, job: SolverJob): Quantities {
   return next;
 }
 
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
 /**
  * Drives one installer's day: home → jobs in the given order → home, from the start of the
  * working window. Before a job whose materials aren't in the van, or whose returned materials
  * wouldn't fit, the van visits the warehouse that is least out of the way: it unloads what
  * the rest of the day doesn't need (keeping its standard stock) and loads for as many next
  * jobs as fit. Returns null when the day doesn't work: past the working hours, or a job that
- * doesn't fit even after a warehouse visit.
+ * doesn't fit even after a warehouse visit. In lenient mode it drives the day anyway and
+ * reports those problems as issues.
  */
 export function simulateDay(
   input: SolverInput,
@@ -59,9 +80,15 @@ export function simulateDay(
   date: string,
   jobIds: readonly string[],
   startInventory: Quantities,
+  options: SimulateOptions = {},
 ): DaySimulation | null {
+  const lenient = options.lenient === true;
   const window = installer.availability[date];
-  if (!window) return jobIds.length === 0 ? emptyDay(installer, date, startInventory) : null;
+  if (!window) {
+    if (jobIds.length === 0) return emptyDay(installer, date, startInventory);
+    if (lenient) throw new Error(`No working window for installer ${installer.id} on ${date}`);
+    return null;
+  }
   const { durations, distances, items, costs } = input;
   const jobs = jobIds.map((id) => jobsById.get(id)!);
 
@@ -71,6 +98,8 @@ export function simulateDay(
   let driveSeconds = 0;
   let distanceMeters = 0;
   let late = 0;
+  let excessLiters = 0;
+  let excessKg = 0;
   const stops: PlannedStop[] = [stop('START', at, t, t, 0, 0)];
 
   const driveTo = (point: number) => {
@@ -82,11 +111,39 @@ export function simulateDay(
     at = point;
     return { d, m };
   };
+  /** Lenient mode: notes how far this load goes over the van's capacity. */
+  const overload = (q: Quantities) => {
+    const { volume, weight } = load(q, items);
+    excessLiters = Math.max(excessLiters, volume - installer.capacityLiters);
+    excessKg = Math.max(excessKg, weight - installer.maxPayloadKg);
+  };
+  /** Drives to the job and works there: a new stop, or the previous one at the same project. */
+  const work = (job: SolverJob) => {
+    const { d, m } = driveTo(job.point);
+    const previous = stops.at(-1)!;
+    if (previous.type === 'JOB' && previous.projectId === job.projectId && d === 0) {
+      t += job.serviceSeconds;
+      previous.jobIds.push(job.id);
+      previous.departure = t;
+    } else {
+      const arrival = t;
+      t += job.serviceSeconds;
+      stops.push({ ...stop('JOB', at, arrival, t, d, m), projectId: job.projectId, jobIds: [job.id] });
+    }
+    inv = afterJob(inv, job);
+    late += lateCost(job, date, costs.lateDaySeconds);
+  };
 
   for (let k = 0; k < jobs.length; k++) {
     const job = jobs[k];
     if (!covers(inv, job.out) || !fits(afterJob(inv, job), installer, items)) {
-      if (input.warehouses.length === 0) return null;
+      if (input.warehouses.length === 0) {
+        if (!lenient) return null;
+        // Nowhere to load or unload: go on with what is (or isn't) in the van.
+        overload(afterJob(inv, job));
+        work(job);
+        continue;
+      }
       const warehouse = input.warehouses.reduce((best, w) =>
         durations[at][w.point] + durations[w.point][job.point] < durations[at][best.point] + durations[best.point][job.point]
           ? w
@@ -114,8 +171,9 @@ export function simulateDay(
         const tryInv = { ...inv };
         for (const [id, n] of Object.entries(cumulative)) tryInv[id] = Math.max(tryInv[id] ?? 0, n);
         if (!fits(tryInv, installer, items)) {
-          if (i === k) return null;
-          break;
+          if (i > k) break;
+          if (!lenient) return null;
+          overload(tryInv); // even the next job alone doesn't fit: load it anyway
         }
         inv = tryInv;
       }
@@ -124,33 +182,31 @@ export function simulateDay(
         if (added > EPSILON) loads[id] = (loads[id] ?? 0) + added;
       }
       for (const id of Object.keys(loads)) if (Math.abs(loads[id]) < EPSILON) delete loads[id];
-      if (!fits(afterJob(inv, job), installer, items)) return null;
+      if (!fits(afterJob(inv, job), installer, items)) {
+        if (!lenient) return null;
+        overload(afterJob(inv, job));
+      }
       t += costs.warehouseStopSeconds;
       stops.push({ ...stop('WAREHOUSE', at, arrival, t, d, m), warehouseId: warehouse.id, loads });
     }
 
-    const { d, m } = driveTo(job.point);
-    const previous = stops.at(-1)!;
-    if (previous.type === 'JOB' && previous.projectId === job.projectId && d === 0) {
-      t += job.serviceSeconds;
-      previous.jobIds.push(job.id);
-      previous.departure = t;
-    } else {
-      const arrival = t;
-      t += job.serviceSeconds;
-      stops.push({ ...stop('JOB', at, arrival, t, d, m), projectId: job.projectId, jobIds: [job.id] });
-    }
-    inv = afterJob(inv, job);
-    late += lateCost(job, date, costs.lateDaySeconds);
-    if (t > window.end) return null;
+    work(job);
+    if (t > window.end && !lenient) return null;
   }
 
   const { d, m } = driveTo(installer.home);
-  if (t > window.end) return null;
+  if (t > window.end && !lenient) return null;
   stops.push(stop('END', at, t, t, d, m));
+
+  const issues: DayIssue[] = [];
+  if (t > window.end) issues.push({ code: 'DAY_TOO_LONG', minutesLate: Math.ceil((t - window.end) / 60) });
+  if (excessLiters > EPSILON || excessKg > EPSILON) {
+    issues.push({ code: 'VAN_OVER_CAPACITY', excessLiters: round1(Math.max(0, excessLiters)), excessKg: round1(Math.max(0, excessKg)) });
+  }
   return {
     route: { installerId: installer.id, date, jobIds: [...jobIds], stops, driveSeconds, distanceMeters, endInventory: inv },
     cost: driveSeconds + late,
+    issues,
   };
 }
 
@@ -158,6 +214,7 @@ function emptyDay(installer: SolverInstaller, date: string, inventory: Quantitie
   return {
     route: { installerId: installer.id, date, jobIds: [], stops: [], driveSeconds: 0, distanceMeters: 0, endInventory: { ...inventory } },
     cost: 0,
+    issues: [],
   };
 }
 

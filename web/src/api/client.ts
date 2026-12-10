@@ -2,11 +2,14 @@
 export class ApiError extends Error {
   readonly status: number;
   readonly messages: string[];
+  /** The whole answer, for errors that carry more than messages (the warnings of a 409, say). */
+  readonly body: unknown;
 
-  constructor(status: number, messages: string[]) {
+  constructor(status: number, messages: string[], body: unknown = null) {
     super(messages.join('\n') || `HTTP ${status}`);
     this.status = status;
     this.messages = messages;
+    this.body = body;
   }
 }
 
@@ -30,7 +33,7 @@ async function request<T>(method: string, path: string, init: { query?: Query; b
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     const message = (data as { message?: string | string[] } | null)?.message;
-    throw new ApiError(response.status, Array.isArray(message) ? message : message ? [message] : []);
+    throw new ApiError(response.status, Array.isArray(message) ? message : message ? [message] : [], data);
   }
   return data as T;
 }
@@ -40,6 +43,6 @@ export const api = {
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, { body: body ?? {} }),
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, { body }),
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, { body }),
-  delete: <T = void>(path: string) => request<T>('DELETE', path),
+  delete: <T = void>(path: string, body?: unknown) => request<T>('DELETE', path, { body }),
   upload: <T>(path: string, form: FormData) => request<T>('POST', path, { form }),
 };

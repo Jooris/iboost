@@ -1,10 +1,11 @@
-import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Link } from 'react-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useSearchParams } from 'react-router';
 import { api } from '../api/client';
 import { useConfig } from '../api/config';
-import type { DayPlan, PlanStop } from '../api/types';
+import type { DayPlan, DayPlanChangeNotice, PlanStop } from '../api/types';
 import { loadLine } from '../components/plan';
+import { changeLine, hasUnseenChanges, KEEP_FRESH, useUnseenPlans } from '../components/plan-changes';
+import { PushCard } from '../components/PushCard';
 import { Button, Empty, ErrorMessage, Loading, StatusBadge } from '../components/ui';
 import { addDays, today } from '../dates';
 import { formatAddress } from '../format';
@@ -19,11 +20,17 @@ const MIN_DRIVE_MINUTES = 3;
  */
 export function MyDayPage() {
   const { t, date } = useI18n();
-  const [day, setDay] = useState(today);
-  const plans = useQuery({ queryKey: ['day-plans', 'mine', day], queryFn: () => api.get<DayPlan[]>('/day-plans', { from: day, to: day }) });
+  // The day is in the address (?date=), so a push notification can open the day it is about.
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('date');
+  const day = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : today();
+  const setDay = (next: string) => setParams(next === today() ? {} : { date: next }, { replace: true });
+  // Fresh when the app comes back into view and every few minutes: the planner may change a published plan.
+  const plans = useQuery({ queryKey: ['day-plans', 'mine', day], queryFn: () => api.get<DayPlan[]>('/day-plans', { from: day, to: day }), ...KEEP_FRESH });
   // The API already hides drafts from installers; this keeps a draft off the screen whatever happens.
   const plan = plans.data?.find((p) => p.status !== 'DRAFT');
   const jobCount = plan?.stops.reduce((n, s) => n + s.jobs.length, 0) ?? 0;
+  const otherDays = useUnseenPlans(true).filter((p) => p.date !== day);
 
   return (
     <section className="my-day">
@@ -43,6 +50,18 @@ export function MyDayPage() {
         </Button>
       </div>
       <ErrorMessage error={plans.error} />
+      {plan && hasUnseenChanges(plan) && <ChangedNotice plan={plan} />}
+      {otherDays.length > 0 && (
+        <p className="changed-days small">
+          {t('myDay.otherDays')}{' '}
+          {otherDays.map((p) => (
+            <Button key={p.id} className="small" onClick={() => setDay(p.date)}>
+              {date(p.date, { weekday: 'short', day: 'numeric', month: 'short' })}
+            </Button>
+          ))}
+        </p>
+      )}
+      <PushCard />
       {plans.isPending ? (
         <Loading />
       ) : !plan ? (
@@ -59,11 +78,45 @@ export function MyDayPage() {
   );
 }
 
+/** The planner changed this published plan: what changed, until the installer says they saw it. */
+function ChangedNotice({ plan }: { plan: DayPlan }) {
+  const i18n = useI18n();
+  const { t, date } = i18n;
+  const queryClient = useQueryClient();
+  const seen = useMutation({
+    mutationFn: () => api.post<DayPlan>(`/day-plans/${plan.id}/seen`),
+    onSuccess: (updated) => {
+      // Off the screen straight away; then everything that shows plans catches up (the menu too).
+      queryClient.setQueryData<DayPlan[]>(['day-plans', 'mine', plan.date], (old) => old?.map((p) => (p.id === updated.id ? updated : p)));
+      return queryClient.invalidateQueries({ queryKey: ['day-plans'] });
+    },
+  });
+  return (
+    <div className="alert alert-warning plan-changed" role="alert">
+      <strong>⚠ {t('myDay.changed', { day: date(plan.date, { weekday: 'long', day: 'numeric', month: 'long' }) })}</strong>
+      <ul>
+        {(plan.unseenChanges ?? []).map((c, i) => (
+          <li key={c.routeStopId ?? i}>{changeLine(i18n, c)}</li>
+        ))}
+      </ul>
+      <ErrorMessage error={seen.error} />
+      <Button variant="primary" className="big" busy={seen.isPending} onClick={() => seen.mutate()}>
+        ✓ {t('myDay.seen')}
+      </Button>
+    </div>
+  );
+}
+
+/** Stops added or moved since the installer last looked, by stop: they get a tag on the timeline. */
+const tagsOf = (changes: DayPlanChangeNotice[] = []) =>
+  new Map(changes.flatMap((c) => (c.routeStopId && c.kind !== 'STOP_REMOVED' ? [[c.routeStopId, c.kind === 'STOP_ADDED' ? ('new' as const) : ('changed' as const)]] : [])));
+
 /** The stops as cards, in plan order, with the drives in between. Jobs are numbered 1, 2, 3… */
 function DayCards({ plan }: { plan: DayPlan }) {
   const { t, label, time } = useI18n();
   const config = useConfig();
   const number = new Map(plan.stops.flatMap((s) => s.jobs).map((j, i) => [j.id, i + 1]));
+  const tags = tagsOf(plan.unseenChanges);
 
   const drive = (stop: PlanStop) => {
     const min = Math.round(stop.driveSecondsFromPrevious / 60);
@@ -110,17 +163,19 @@ function DayCards({ plan }: { plan: DayPlan }) {
           ];
         }
         const address = stop.project ? formatAddress(stop.project) : '';
+        const tag = tags.get(stop.id);
         return [
           drive(stop),
           ...stop.jobs.map((job) => {
             const type = label(config.row('job-types', job.typeId)?.label);
             const state = job.phase === 'IN_PROGRESS' ? 'busy' : job.phase === 'PLANNED' || job.phase === 'REQUESTED' ? 'todo' : 'done';
             return (
-              <li key={job.id} className={`day-card ${state}`}>
+              <li key={job.id} className={`day-card ${state}${tag ? ' changed' : ''}`}>
                 <Link to={`/jobs/${job.id}`} aria-label={t('myDay.open', { name: `${type}, ${address}` })}>
                   <span className="day-num">{number.get(job.id)}</span>
                   <div className="day-card-body">
                     <span className="day-card-head">
+                      {tag && <span className="pill pill-warning">{t(tag === 'new' ? 'myDay.tag.new' : 'myDay.tag.changed')}</span>}
                       <StatusBadge row={config.row('job-statuses', job.statusId)} />
                       <span className="muted small">
                         {t('job.planned', { time: time(stop.plannedArrival) })} · {t('jobs.minutes', { n: job.estimatedMinutes })}

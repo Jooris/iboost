@@ -3,16 +3,17 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import type { Locale, Role } from '../api/types';
 import { useAuth, useUser } from '../auth/auth-context';
 import { isImmo } from '../auth/roles';
-import { adminSectionsFor } from '../pages/admin/admin-shared';
+import { adminSectionsFor, useTestDataEnabled } from '../pages/admin/admin-shared';
 import { useApprovals } from '../pages/approvals';
 import { useI18n } from '../i18n/i18n-context';
 import type { MessageKey } from '../i18n/messages';
+import { useUnseenPlans } from './plan-changes';
 import { ThemeToggle } from './ThemeToggle';
 
 type MenuItem = { to: string; key: MessageKey; icon: string };
 
 /** The main menu of each role: immo company, installer, or office (planner and administrator). */
-export function menuFor(role: Role): MenuItem[] {
+function menuFor(role: Role): MenuItem[] {
   if (isImmo(role))
     return [
       { to: '/projects', key: 'nav.projects', icon: '🏠' },
@@ -43,8 +44,13 @@ export function Layout() {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
 
-  // A link was followed: fold the menu away again (narrow screens only show it on demand).
-  useEffect(() => setOpen(false), [pathname]);
+  // Another page opened, by the menu or any other link: fold the menu away again (narrow screens
+  // only show it on demand). Adjusted while rendering, as React advises, rather than in an effect.
+  const [shownPath, setShownPath] = useState(pathname);
+  if (shownPath !== pathname) {
+    setShownPath(pathname);
+    setOpen(false);
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -53,15 +59,22 @@ export function Layout() {
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
 
-  const admin = adminSectionsFor(user.role);
-  // How many jobs wait for the immo user's approval: shown next to the inbox in the menu.
+  const testData = useTestDataEnabled(user.role);
+  const admin = adminSectionsFor(user.role, { testData });
+  // An installer's published plans the planner changed and they haven't seen: a count by "My day".
+  const unseen = useUnseenPlans(user.role === 'INSTALLER').length;
+  // How many jobs wait for the immo user's approval: a count by the inbox.
   const approvals = useApprovals(user.role, { enabled: isImmo(user.role) }).rows.length;
+  /** The count shown next to a menu entry, with what it means for a screen reader. */
+  const countFor = (to: string): { n: number; text: string } | null =>
+    to === '/my-day' ? { n: unseen, text: t('nav.unseen', { n: unseen }) } : to === '/approvals' ? { n: approvals, text: t('approvals.count', { n: approvals }) } : null;
 
   return (
     <div className={`shell${open ? ' menu-open' : ''}`}>
       <header className="mobile-bar">
         <button type="button" className="icon-button menu-button" aria-expanded={open} aria-controls="sidebar" aria-label={t('nav.menu')} onClick={() => setOpen((o) => !o)}>
           <span aria-hidden="true">☰</span>
+          {unseen > 0 && <span className="nav-dot" aria-hidden="true" />}
         </button>
         <NavLink to="/" className="brand">
           <img src="/favicon.svg" alt="" width={26} height={26} />
@@ -106,19 +119,23 @@ export function Layout() {
         </div>
 
         <nav className="side-nav" aria-label={t('nav.main')}>
-          {menuFor(user.role).map((item) => (
-            <NavLink key={item.to} to={item.to} className={linkClass}>
-              <span className="nav-icon" aria-hidden="true">
-                {item.icon}
-              </span>
-              {t(item.key)}
-              {item.to === '/approvals' && approvals > 0 && (
-                <span className="nav-count" aria-label={t('approvals.count', { n: approvals })}>
-                  {approvals}
+          {menuFor(user.role).map((item) => {
+            const count = countFor(item.to);
+            return (
+              <NavLink key={item.to} to={item.to} className={linkClass}>
+                <span className="nav-icon" aria-hidden="true">
+                  {item.icon}
                 </span>
-              )}
-            </NavLink>
-          ))}
+                {t(item.key)}
+                {count && count.n > 0 && (
+                  <span className="nav-count" title={count.text}>
+                    <span aria-hidden="true">{count.n}</span>
+                    <span className="visually-hidden">{count.text}</span>
+                  </span>
+                )}
+              </NavLink>
+            );
+          })}
         </nav>
 
         {admin.length > 0 && (

@@ -3,6 +3,7 @@ import { AuthenticationModule } from '@nestjs/authentication';
 import { AuthorizationModule } from '@nestjs/authorization';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 import { createObserveModule } from '@nestjs/observe';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
@@ -18,10 +19,12 @@ import { HealthController } from './health/health.controller.js';
 import { mailModule } from './mail.config.js';
 import { storageModule } from './storage.config.js';
 import { JobsModule } from './jobs/jobs.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 import { PhotosModule } from './photos/photos.module.js';
 import { PlanningModule } from './planning/planning.module.js';
 import { ProjectsModule } from './projects/projects.module.js';
 import { StockModule } from './stock/stock.module.js';
+import { TestDataModule } from './test-data/test-data.module.js';
 import { UsersModule } from './users/users.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
@@ -30,6 +33,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     ScheduleModule.forRoot(),
+    // In-process events, e.g. DayPlanChanged for the installer's push notification.
+    EventEmitterModule.forRoot(),
     // Generous default per IP; sign-in and password routes are stricter (@Throttle).
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 600 }]),
     DbModule,
@@ -63,7 +68,10 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     CatalogModule,
     StockModule,
     PlanningModule,
+    NotificationsModule,
     PhotosModule,
+    // TEMPORARY: test data generator, only active with TEST_DATA_ENABLED=true.
+    TestDataModule,
     // Distributed tracing, auto-correlated logs, request/job metrics, error
     // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com,
     // then run `npx @nestjs/observe link` to write your key pair into .env.

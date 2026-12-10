@@ -26,19 +26,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (user) setLocale(user.locale);
   }, [user, setLocale]);
 
+  // Another user's data must not stay in the cache, but the 'me' query must: clear() would remove
+  // it too, and the useQuery above would stay on the removed query and never see the new user.
+  const switchUser = (next: User | null) => {
+    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
+    queryClient.setQueryData(['me'], next);
+  };
+
   const value: Auth = {
     user,
     loading: me.isPending,
     signIn: async (email, password) => {
       const signedIn = await api.post<User>('/auth/sign-in', { email, password });
-      queryClient.clear();
-      queryClient.setQueryData(['me'], signedIn);
+      switchUser(signedIn);
       return signedIn;
     },
     signOut: async () => {
       await api.post('/auth/sign-out');
-      queryClient.clear();
-      queryClient.setQueryData(['me'], null);
+      switchUser(null);
     },
     refresh: () => queryClient.invalidateQueries({ queryKey: ['me'] }),
   };

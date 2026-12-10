@@ -32,6 +32,7 @@ const ListsAdmin = page(() => import('./pages/admin/ConfigAdmin'), 'ListsAdmin')
 const TransitionsAdmin = page(() => import('./pages/admin/ConfigAdmin'), 'TransitionsAdmin');
 const HolidaysAdmin = page(() => import('./pages/admin/ConfigAdmin'), 'HolidaysAdmin');
 const SettingsAdmin = page(() => import('./pages/admin/ConfigAdmin'), 'SettingsAdmin');
+const TestDataAdmin = page(() => import('./pages/admin/TestDataAdmin'), 'TestDataAdmin');
 
 const ADMIN_PAGES: [string, ComponentType][] = [
   ['users', UsersAdmin],
@@ -45,6 +46,7 @@ const ADMIN_PAGES: [string, ComponentType][] = [
   ['transitions', TransitionsAdmin],
   ['holidays', HolidaysAdmin],
   ['settings', SettingsAdmin],
+  ['test-data', TestDataAdmin], // TEMPORARY
 ];
 
 const IMMO: Role[] = ['IMMO_AGENT', 'IMMO_ADMIN'];

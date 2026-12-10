@@ -45,6 +45,27 @@ password (see `.env.example`). Without it, mails are written to the server log, 
 links included; the app refuses to start that way with `NODE_ENV=production`. A personal Gmail
 account sends at most about 500 mails a day.
 
+### Pushmeldingen
+
+De plaatser krijgt een melding op zijn gsm als zijn gepubliceerde planning verandert of als er
+een planning voor hem gepubliceerd wordt, ook als de app dicht is (Web Push, via het pakket
+`web-push`). Daarvoor heeft de API een VAPID-sleutelpaar nodig. Maak het één keer aan:
+
+```bash
+npx web-push generate-vapid-keys
+```
+
+Zet de twee sleutels in `.env` als `VAPID_PUBLIC_KEY` en `VAPID_PRIVATE_KEY`, met
+`VAPID_SUBJECT=mailto:…` (een adres waarop de pushdiensten je kunnen bereiken). Bewaar het paar:
+met een nieuw paar werken de bestaande aanmeldingen niet meer en moet iedereen de meldingen
+opnieuw aanzetten. Zonder sleutels start de app gewoon, zonder push; de log zegt dat één keer.
+
+De plaatser zet de meldingen aan op "Mijn dag". Op een iPhone kan dat pas als de app op het
+beginscherm staat (Delen → Zet op beginscherm). Meldingen werken alleen met de gebouwde app (de
+service worker), niet met `npm run web:dev`. Wijzigingen worden gebundeld: de melding vertrekt
+pas als de plannen van die plaatser een tijdje niet meer veranderen (instelling *Meldingen
+bundelen*, standaard 2 minuten), behalve voor vandaag en morgen: die gaan meteen.
+
 ## Web app
 
 `web/` is the React app (Vite, PWA), for immo companies, ImmoBoost's office and the installers
@@ -139,5 +160,7 @@ marked public. Errors: 400 invalid input, 401 not signed in, 403 role not allowe
 | `POST /planning/runs` `{ from, to, installerIds? }` | planner, admin | plans open jobs into draft day plans (replaces the drafts of that period) |
 | `GET /day-plans?from=&to=&installerId=&status=`, `GET /day-plans/:id` | office; installers (own, published) | stops, jobs, loads |
 | `POST /day-plans/:id/publish`, `POST /day-plans/:id/unpublish`, `DELETE /day-plans/:id` | planner, admin | publishing moves the jobs to *Planned* |
+| `GET /push/public-key` | signed in | VAPID public key, `null` without push on the server |
+| `POST /push/subscriptions` (a `PushSubscription`), `DELETE /push/subscriptions` `{ endpoint }` | signed in (own devices) | turn push notifications on or off for this browser; someone else's: 404 |
 
 Not built yet: invoicing.

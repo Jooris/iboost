@@ -182,7 +182,60 @@ export interface DayPlan {
   licensePlate: string;
   totalDriveSeconds: number | null;
   totalDistanceMeters: number | null;
+  // Always sent by the API; optional so the existing test fixtures stay valid.
+  /** Problems the planner accepted when last changing the plan by hand. */
+  warnings?: DayPlanWarning[];
+  /** Last change by hand while published. */
+  changedAt?: string | null;
+  /** When the installer last confirmed seeing the plan (POST /day-plans/:id/seen). */
+  installerSeenAt?: string | null;
+  /** Changes since then, one per stop; empty when there is nothing new. */
+  unseenChanges?: DayPlanChangeNotice[];
   stops: PlanStop[];
+}
+
+/** A stop added to, taken out of, or moved in a published plan since the installer last looked. */
+export interface DayPlanChangeNotice {
+  kind: 'STOP_ADDED' | 'STOP_REMOVED' | 'STOP_RESCHEDULED';
+  routeStopId: string | null;
+  projectId: string | null;
+  jobIds: string[];
+  project: Address | null;
+  previousArrival: string | null;
+  plannedArrival: string | null;
+  previousPosition: number | null;
+  position: number | null;
+  changedAt: string;
+}
+
+/** A problem with a day plan; `code` picks the translated text, the numbers go in it. */
+export type DayPlanWarning =
+  | { code: 'DAY_TOO_LONG'; minutesLate: number }
+  | { code: 'VAN_OVER_CAPACITY'; excessLiters: number; excessKg: number }
+  | { code: 'NOT_WORKING' }
+  | { code: 'ABSENT' }
+  | { code: 'HOLIDAY' }
+  | { code: 'DEADLINE'; jobId: string; deadline: string; daysLate: number };
+
+type PlanRef = { installerId: string; date: string; dayPlanId: string | null };
+
+/** A warning about a change by hand (POST /planning/moves, DELETE /planning/stops/:id). */
+export type PlanEditWarning = (DayPlanWarning & PlanRef) | { code: 'PUBLISHED_PLAN'; plans: PlanRef[] };
+
+/** Body of POST /planning/moves: a stop already planned, or open jobs of one project. */
+export type PlanningMove = ({ routeStopId: string } | { jobIds: string[] }) & {
+  toInstallerId: string;
+  toDate: string;
+  /** 0-based place among the target plan's job stops, without the stop being moved. */
+  position: number;
+  force?: boolean;
+};
+
+/** 200 answer of a change by hand; a 409 answer has `{ warnings }` only, and nothing was saved. */
+export interface PlanEditResult {
+  dayPlans: DayPlan[];
+  removedDayPlanIds: string[];
+  warnings: PlanEditWarning[];
 }
 
 export interface PlanningRunResult {
