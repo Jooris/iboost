@@ -20,6 +20,7 @@ const ProjectNewPage = page(() => import('./pages/ProjectNewPage'), 'ProjectNewP
 const ProjectsPage = page(() => import('./pages/ProjectsPage'), 'ProjectsPage');
 const ReviewPage = page(() => import('./pages/ReviewPage'), 'ReviewPage');
 const ApprovalsPage = page(() => import('./pages/ApprovalsPage'), 'ApprovalsPage');
+const InvoicesPage = page(() => import('./pages/InvoicesPage'), 'InvoicesPage');
 const AdminLayout = page(() => import('./pages/admin/AdminLayout'), 'AdminLayout');
 const UsersAdmin = page(() => import('./pages/admin/UsersAdmin'), 'UsersAdmin');
 const CompaniesAdmin = page(() => import('./pages/admin/CompaniesAdmin'), 'CompaniesAdmin');
@@ -32,6 +33,8 @@ const ListsAdmin = page(() => import('./pages/admin/ConfigAdmin'), 'ListsAdmin')
 const TransitionsAdmin = page(() => import('./pages/admin/ConfigAdmin'), 'TransitionsAdmin');
 const HolidaysAdmin = page(() => import('./pages/admin/ConfigAdmin'), 'HolidaysAdmin');
 const SettingsAdmin = page(() => import('./pages/admin/ConfigAdmin'), 'SettingsAdmin');
+const PricingAdmin = page(() => import('./pages/admin/InvoicingAdmin'), 'PricingAdmin');
+const InvoicingAdmin = page(() => import('./pages/admin/InvoicingAdmin'), 'InvoicingAdmin');
 const TestDataAdmin = page(() => import('./pages/admin/TestDataAdmin'), 'TestDataAdmin');
 
 const ADMIN_PAGES: [string, ComponentType][] = [
@@ -45,6 +48,8 @@ const ADMIN_PAGES: [string, ComponentType][] = [
   ['lists', ListsAdmin],
   ['transitions', TransitionsAdmin],
   ['holidays', HolidaysAdmin],
+  ['pricing', PricingAdmin],
+  ['invoicing', InvoicingAdmin],
   ['settings', SettingsAdmin],
   ['test-data', TestDataAdmin], // TEMPORARY
 ];
@@ -102,6 +107,7 @@ export function App() {
           <Route path="jobs/:id" element={<JobPage />} />
           <Route path="review" element={<RequireAuth roles={OFFICE}><ReviewPage /></RequireAuth>} />
           <Route path="approvals" element={<RequireAuth roles={IMMO}><ApprovalsPage /></RequireAuth>} />
+          <Route path="invoices" element={<RequireAuth roles={IMMO}><InvoicesPage /></RequireAuth>} />
           <Route path="planning" element={<RequireAuth roles={OFFICE}><PlanningPage /></RequireAuth>} />
           <Route path="my-day" element={<RequireAuth roles={['INSTALLER']}><MyDayPage /></RequireAuth>} />
           <Route path="admin" element={<AdminLayout />}>

@@ -97,6 +97,8 @@ export interface ProjectJob {
   plannedDate: string | null;
   description: string | null;
   statusChangedAt: string;
+  /** What it costs the immo company excl. VAT; null for installers. */
+  price?: JobPrice | null;
 }
 
 export interface ProjectDetail extends Project {
@@ -133,6 +135,7 @@ export interface JobDetail extends Job {
   items: { itemId: string; sku: string; name: string; kind: string; direction: 'OUT' | 'IN'; quantity: number }[];
   photos: { id: string; url: string; contentType: string; takenAt: string | null; createdAt: string; uploadedById: string }[];
   history: { id: string; fromStatusId: string | null; toStatusId: string; changedById: string | null; automatic: boolean; comment: string | null; createdAt: string }[];
+  price?: JobPrice | null;
 }
 
 export interface NextStatus {
@@ -394,4 +397,87 @@ export interface AddressSuggestion {
   postalCode: string;
   city: string;
   location: LatLng;
+}
+
+export interface MaterialPrice {
+  itemId: string;
+  sku: string;
+  name: string;
+  unit: string;
+  quantity: number;
+  unitPriceCents: number;
+  totalCents: number;
+}
+
+/** What a job costs the immo company, excl. VAT. workCents is null when the price list has no price for it. */
+export interface JobPrice {
+  workCents: number | null;
+  surchargePercent: number;
+  surchargeCents: number;
+  materials: MaterialPrice[];
+  totalCents: number;
+}
+
+export interface PriceListEntry {
+  id: string;
+  immoCompanyId: string | null;
+  jobTypeId: string;
+  advertisementTypeId: string;
+  priceCents: number;
+  validFrom: string;
+  validTo: string | null;
+}
+
+export type InvoiceStatus = 'DRAFT' | 'ISSUED' | 'PAID' | 'CANCELLED';
+
+export interface Invoice {
+  id: string;
+  immoCompanyId: string;
+  companyName: string;
+  number: string | null;
+  status: InvoiceStatus;
+  periodStart: string;
+  periodEnd: string;
+  subtotalCents: number;
+  vatCents: number;
+  totalCents: number;
+  issuedAt: string | null;
+  dueDate: string | null;
+  paidAt: string | null;
+  createdAt: string;
+  jobCount: number;
+}
+
+export interface InvoiceLine {
+  id: string;
+  jobId: string | null;
+  itemId: string | null;
+  description: string;
+  quantity: number;
+  unitPriceCents: number;
+  surchargePercent: number;
+  vatPercent: number;
+  lineTotalCents: number;
+  projectId: string | null;
+  plannedDate: string | null;
+}
+
+export interface InvoiceDetail extends Invoice {
+  lines: InvoiceLine[];
+}
+
+/** An accepted job on no issued invoice yet. draftInvoiceId only for ImmoBoost. */
+export interface UninvoicedJob {
+  id: string;
+  projectId: string;
+  immoCompanyId: string;
+  typeId: string;
+  advertisementTypeId: string;
+  statusId: string;
+  plannedDate: string | null;
+  day: string;
+  address: Address;
+  reference: string | null;
+  price: JobPrice;
+  draftInvoiceId?: string | null;
 }

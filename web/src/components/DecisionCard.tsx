@@ -6,6 +6,7 @@ import { useConfig } from '../api/config';
 import type { Job, JobDetail, NextStatus } from '../api/types';
 import { formatAddress } from '../format';
 import { useI18n } from '../i18n/i18n-context';
+import { PriceTag } from './JobPriceView';
 import { Button, Card, Dialog, Empty, ErrorMessage, Field, Loading, StatusBadge } from './ui';
 
 /**
@@ -46,6 +47,7 @@ export function DecisionCard({ job, meta }: { job: Job; meta?: ReactNode }) {
           <StatusBadge row={config.row('job-statuses', job.statusId)} />
           <Link to={`/projects/${job.projectId}`}>{formatAddress(job.address)}</Link>
           {meta}
+          <PriceTag price={detail.data?.price} />
         </span>
       }
       actions={(next.data ?? []).map((s) => {

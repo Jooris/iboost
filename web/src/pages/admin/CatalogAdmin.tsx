@@ -6,9 +6,9 @@ import type { CatalogItem, Company, Labels, Locale, MethodDetail } from '../../a
 import { Checkbox, CheckboxGroup, LabelsInput, NumberInput, SelectInput, TextInput } from '../../components/form';
 import { emptyLabels, useFormState, useLabelled } from '../../components/form-state';
 import { Button, Dialog, Empty, ErrorMessage, Field, Inactive, Loading } from '../../components/ui';
+import { euros } from '../../format';
 import { useI18n } from '../../i18n/i18n-context';
 
-const euros = (cents: number | null) => (cents === null ? '' : (cents / 100).toLocaleString(undefined, { style: 'currency', currency: 'EUR' }));
 
 // ---------------------------------------------------------------- items
 

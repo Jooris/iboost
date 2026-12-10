@@ -18,6 +18,7 @@ function menuFor(role: Role): MenuItem[] {
     return [
       { to: '/projects', key: 'nav.projects', icon: '🏠' },
       { to: '/approvals', key: 'nav.approvals', icon: '✅' },
+      { to: '/invoices', key: 'nav.invoices', icon: '🧾' },
     ];
   if (role === 'INSTALLER') return [{ to: '/my-day', key: 'nav.myDay', icon: '📅' }];
   return [

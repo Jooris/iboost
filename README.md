@@ -99,6 +99,8 @@ Administration (`/admin`), per role:
 | Stock | admin, planner | levels per warehouse or van, movements, move stock, inventory count |
 | Warehouses & vans | admin | addresses and map location, van capacity, which installer drives it |
 | Items, installation methods | admin | catalogue with prices; methods with grounds, durations and bill of materials |
+| Prices | admin | price list per job type × advertisement type: ImmoBoost default or per company, with validity dates |
+| Invoicing | admin | all invoices; new draft from a company's approved work (untick what waits), take jobs off, issue, mark paid |
 | Lists, status rules, public holidays, settings | admin | every configurable list (types, statuses, urgencies…), who may move a job between statuses, planning and invoicing settings |
 
 
@@ -162,5 +164,10 @@ marked public. Errors: 400 invalid input, 401 not signed in, 403 role not allowe
 | `POST /day-plans/:id/publish`, `POST /day-plans/:id/unpublish`, `DELETE /day-plans/:id` | planner, admin | publishing moves the jobs to *Planned* |
 | `GET /push/public-key` | signed in | VAPID public key, `null` without push on the server |
 | `POST /push/subscriptions` (a `PushSubscription`), `DELETE /push/subscriptions` `{ endpoint }` | signed in (own devices) | turn push notifications on or off for this browser; someone else's: 404 |
+| `GET /price-list`, `POST /price-list`, `PATCH /price-list/:id`, `DELETE /price-list/:id` | admin | prices in euro cents excl. VAT; `immoCompanyId: null` is the default |
+| `GET /invoices?immoCompanyId=&status=`, `GET /invoices/:id` | admin; immo users (own company, issued and paid only) | invoices with totals; one with its lines |
+| `GET /invoices/uninvoiced?immoCompanyId=` | admin; immo users (own company) | approved jobs on no issued invoice yet, with their price (admins also see which draft they are on) |
+| `POST /invoices` `{ immoCompanyId, jobIds }`, `POST /invoices/:id/jobs` `{ jobIds }`, `DELETE /invoices/:id/jobs/:jobId`, `DELETE /invoices/:id` | admin | make and change a draft; 409 for a job of another company, not approved or already on an invoice |
+| `POST /invoices/:id/issue`, `POST /invoices/:id/paid` | admin | issuing numbers the invoice and moves its jobs to *Closed (invoiced)* |
 
-Not built yet: invoicing.
+The customer sees prices on their jobs (project page, job page, approvals) and a *Facturen* page with what is still to be invoiced and their invoices.

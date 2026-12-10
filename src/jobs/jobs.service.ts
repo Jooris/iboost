@@ -17,6 +17,8 @@ import {
   projects,
   urgencies,
 } from '../db/schema.js';
+import { seesPrices } from '../pricing/pricing.policy.js';
+import { PricingService } from '../pricing/pricing.service.js';
 import { WorkflowError } from '../workflow/workflow-error.js';
 import type { JobItemsInput, ListJobs } from './jobs.schemas.js';
 
@@ -56,7 +58,10 @@ const present = withLatLng;
 /** Reading jobs: the planner's list, a job's details, and what its next status can be. */
 @Injectable()
 export class JobsService {
-  constructor(@InjectDrizzle() private readonly db: Database) {}
+  constructor(
+    @InjectDrizzle() private readonly db: Database,
+    private readonly pricing: PricingService,
+  ) {}
 
   /** By deadline, most urgent first on the same day. */
   async list(actor: Actor, f: ListJobs) {
@@ -87,7 +92,7 @@ export class JobsService {
   async get(actor: Actor, id: string) {
     const [job] = await this.base().where(and(eq(jobs.id, id), this.scope(actor)));
     if (!job) throw new NotFoundException('Job not found');
-    const [lines, photos, history] = await Promise.all([
+    const [lines, photos, history, price] = await Promise.all([
       this.db
         .select({
           itemId: jobItems.itemId,
@@ -118,12 +123,15 @@ export class JobsService {
         .from(jobStatusHistory)
         .where(eq(jobStatusHistory.jobId, id))
         .orderBy(asc(jobStatusHistory.createdAt)),
+      seesPrices(actor) ? this.pricing.priceJob(id) : null,
     ]);
     return {
       ...present(job),
       items: lines,
       photos: photos.map((p) => ({ ...withLatLng(p), url: `/api/jobs/${id}/photos/${p.id}` })),
       history,
+      /** What the job costs the immo company excl. VAT; null for installers. */
+      price,
     };
   }
 
