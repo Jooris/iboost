@@ -10,6 +10,7 @@ import { MapView } from '../components/MapView';
 import { Button, Dialog, Empty, ErrorMessage, Field, Loading, StatusBadge } from '../components/ui';
 import { formatAddress } from '../format';
 import { useI18n } from '../i18n/i18n-context';
+import { stepsWithPhotos } from './job-steps';
 
 /** Job phases in which a job is still open: asked for, but not yet done and approved. */
 const OPEN_PHASES = new Set(['REQUESTED', 'PLANNED', 'IN_PROGRESS', 'WORK_DONE']);
@@ -379,15 +380,26 @@ function JobSteps({ jobId }: { jobId: string }) {
   const config = useConfig();
   const [open, setOpen] = useState(false);
   const detail = useQuery({ queryKey: ['job', jobId], queryFn: () => api.get<JobDetail>(`/jobs/${jobId}`), enabled: open });
+  const grouped = detail.data && stepsWithPhotos(detail.data.history, detail.data.photos);
+  const photoList = (photos: JobDetail['photos']) =>
+    photos.length > 0 && (
+      <div className="photos">
+        {photos.map((ph) => (
+          <a key={ph.id} href={ph.url} target="_blank" rel="noreferrer">
+            <img src={ph.url} alt={t('jobs.photoAlt', { date: date(ph.takenAt ?? ph.createdAt) })} loading="lazy" />
+          </a>
+        ))}
+      </div>
+    );
   return (
     <details onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>{t('detail.steps')}</summary>
       <ErrorMessage error={detail.error} />
       {open && detail.isPending && <Loading />}
-      {detail.data && (
+      {detail.data && grouped && (
         <>
           <ul className="plain small-text steps">
-            {[...detail.data.history].reverse().map((h) => (
+            {grouped.steps.map((h) => (
               <li key={h.id}>
                 <StatusBadge row={config.row('job-statuses', h.toStatusId)} />{' '}
                 <span className="muted">
@@ -395,18 +407,11 @@ function JobSteps({ jobId }: { jobId: string }) {
                   {h.automatic ? ` · ${t('jobs.automatic')}` : ''}
                 </span>
                 {h.comment && <div className="quote">“{h.comment}”</div>}
+                {photoList(h.photos)}
               </li>
             ))}
           </ul>
-          {detail.data.photos.length > 0 && (
-            <div className="photos">
-              {detail.data.photos.map((ph) => (
-                <a key={ph.id} href={ph.url} target="_blank" rel="noreferrer">
-                  <img src={ph.url} alt={t('jobs.photoAlt', { date: date(ph.takenAt ?? ph.createdAt) })} loading="lazy" />
-                </a>
-              ))}
-            </div>
-          )}
+          {photoList(grouped.earlier)}
           {detail.data.history.length === 0 && detail.data.photos.length === 0 && <p className="muted small-text">{label(config.row('job-statuses', detail.data.statusId)?.label)}</p>}
         </>
       )}

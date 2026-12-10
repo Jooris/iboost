@@ -4,6 +4,7 @@ import type { Locale, Role } from '../api/types';
 import { useAuth, useUser } from '../auth/auth-context';
 import { isImmo } from '../auth/roles';
 import { adminSectionsFor, useTestDataEnabled } from '../pages/admin/admin-shared';
+import { useApprovals } from '../pages/approvals';
 import { useI18n } from '../i18n/i18n-context';
 import type { MessageKey } from '../i18n/messages';
 import { useUnseenPlans } from './plan-changes';
@@ -13,7 +14,11 @@ type MenuItem = { to: string; key: MessageKey; icon: string };
 
 /** The main menu of each role: immo company, installer, or office (planner and administrator). */
 function menuFor(role: Role): MenuItem[] {
-  if (isImmo(role)) return [{ to: '/projects', key: 'nav.projects', icon: '🏠' }];
+  if (isImmo(role))
+    return [
+      { to: '/projects', key: 'nav.projects', icon: '🏠' },
+      { to: '/approvals', key: 'nav.approvals', icon: '✅' },
+    ];
   if (role === 'INSTALLER') return [{ to: '/my-day', key: 'nav.myDay', icon: '📅' }];
   return [
     { to: '/planning', key: 'nav.planning', icon: '📅' },
@@ -58,6 +63,11 @@ export function Layout() {
   const admin = adminSectionsFor(user.role, { testData });
   // An installer's published plans the planner changed and they haven't seen: a count by "My day".
   const unseen = useUnseenPlans(user.role === 'INSTALLER').length;
+  // How many jobs wait for the immo user's approval: a count by the inbox.
+  const approvals = useApprovals(user.role, { enabled: isImmo(user.role) }).rows.length;
+  /** The count shown next to a menu entry, with what it means for a screen reader. */
+  const countFor = (to: string): { n: number; text: string } | null =>
+    to === '/my-day' ? { n: unseen, text: t('nav.unseen', { n: unseen }) } : to === '/approvals' ? { n: approvals, text: t('approvals.count', { n: approvals }) } : null;
 
   return (
     <div className={`shell${open ? ' menu-open' : ''}`}>
@@ -109,20 +119,23 @@ export function Layout() {
         </div>
 
         <nav className="side-nav" aria-label={t('nav.main')}>
-          {menuFor(user.role).map((item) => (
-            <NavLink key={item.to} to={item.to} className={linkClass}>
-              <span className="nav-icon" aria-hidden="true">
-                {item.icon}
-              </span>
-              {t(item.key)}
-              {item.to === '/my-day' && unseen > 0 && (
-                <span className="nav-count" title={t('nav.unseen', { n: unseen })}>
-                  <span aria-hidden="true">{unseen}</span>
-                  <span className="visually-hidden">{t('nav.unseen', { n: unseen })}</span>
+          {menuFor(user.role).map((item) => {
+            const count = countFor(item.to);
+            return (
+              <NavLink key={item.to} to={item.to} className={linkClass}>
+                <span className="nav-icon" aria-hidden="true">
+                  {item.icon}
                 </span>
-              )}
-            </NavLink>
-          ))}
+                {t(item.key)}
+                {count && count.n > 0 && (
+                  <span className="nav-count" title={count.text}>
+                    <span aria-hidden="true">{count.n}</span>
+                    <span className="visually-hidden">{count.text}</span>
+                  </span>
+                )}
+              </NavLink>
+            );
+          })}
         </nav>
 
         {admin.length > 0 && (

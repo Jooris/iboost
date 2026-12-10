@@ -637,6 +637,7 @@ td.minus { color: var(--danger); }
 .timeline-dot { position: absolute; left: -1.5rem; top: 0.2rem; width: 0.95rem; height: 0.95rem; border-radius: 50%; background: var(--line-strong); }
 .timeline-head { display: flex; justify-content: space-between; gap: 0.5rem; align-items: center; }
 .timeline .steps { margin: 0.4rem 0; }
+.timeline .steps .photos { margin: 0.4rem 0 0.6rem; }
 .timeline .photos { margin-top: 0.4rem; }
 
 /* New project: steps */
