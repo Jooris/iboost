@@ -1,21 +1,34 @@
-import { useQueries } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useQueries, useQuery } from '@tanstack/react-query';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api/client';
 import { useConfig } from '../api/config';
 import type { DayPlan, JobDetail, PlanStop } from '../api/types';
+import { today } from '../dates';
 import { formatAddress } from '../format';
 import { useI18n } from '../i18n/i18n-context';
 import type { MessageKey } from '../i18n/messages';
 import { MapView } from './MapView';
-import { minuteOfDay } from './plan';
-import { Button, StatusBadge } from './ui';
+import { firstOpenPosition, jobStops, minuteOfDay, stopLocked } from './plan';
+import { Button, Field, StatusBadge } from './ui';
+
+/** Where a stop goes: the installer, the day and the 0-based place among the visits of that day. */
+export type MoveTarget = { installerId: string; date: string; position: number };
+
+/** What the planner can do with the stop: move it elsewhere, or take it out of the plan. */
+export type StopEdits = {
+  installers: { id: string; name: string }[];
+  busy: boolean;
+  onMove: (target: MoveTarget) => void;
+  onUnplan: () => void;
+};
 
 /**
  * A visit of a day plan, on the right of the planner: where, for whom, when, and per job its type,
- * status and materials (from GET /jobs/:id), with a link to the job.
+ * status and materials (from GET /jobs/:id), with a link to the job. With `edits`, also the ways to move it
+ * without a mouse, and to take it out; a visit whose work has started says why it stays.
  */
-export function StopPanel({ plan, stop, onClose }: { plan: DayPlan; stop: PlanStop; onClose: () => void }) {
+export function StopPanel({ plan, stop, onClose, edits }: { plan: DayPlan; stop: PlanStop; onClose: () => void; edits?: StopEdits }) {
   const { t, label, date, time } = useI18n();
   const config = useConfig();
   const details = useQueries({
@@ -74,6 +87,18 @@ export function StopPanel({ plan, stop, onClose }: { plan: DayPlan; stop: PlanSt
         )}
       </dl>
 
+      {edits &&
+        (stopLocked(plan, stop) ? (
+          <p className="alert alert-warning">🔒 {t(plan.status === 'DONE' ? 'plan.edit.lockedDone' : 'plan.edit.lockedStarted')}</p>
+        ) : (
+          <>
+            <MoveForm plan={plan} stop={stop} edits={edits} />
+            <Button variant="danger" busy={edits.busy} onClick={edits.onUnplan}>
+              {t('plan.edit.unplan')}
+            </Button>
+          </>
+        ))}
+
       <h3>{t('plan.stop.jobs')}</h3>
       <ul className="plain stop-jobs">
         {stop.jobs.map((job, i) => {
@@ -114,5 +139,80 @@ export function StopPanel({ plan, stop, onClose }: { plan: DayPlan; stop: PlanSt
         })}
       </ul>
     </aside>
+  );
+}
+
+/**
+ * "Move to" without dragging (keyboard, tablet): an installer, a day and a place among the visits of that day.
+ * The places come from the plan of that installer on that day; the place stays after the visits whose work has started.
+ */
+function MoveForm({ plan, stop, edits }: { plan: DayPlan; stop: PlanStop; edits: StopEdits }) {
+  const { t } = useI18n();
+  const [installerId, setInstallerId] = useState(plan.installerId);
+  const [date, setDate] = useState(plan.date);
+  const [position, setPosition] = useState<number | null>(null);
+  const target = useQuery({
+    queryKey: ['day-plans', date, date],
+    queryFn: () => api.get<DayPlan[]>('/day-plans', { from: date, to: date }),
+    enabled: !!date,
+  });
+  const targetPlan = target.data?.find((p) => p.installerId === installerId) ?? null;
+  const others = jobStops(targetPlan).filter((s) => s.id !== stop.id);
+  const first = firstOpenPosition(targetPlan, stop.id);
+  const current = installerId === plan.installerId && date === plan.date ? jobStops(plan).findIndex((s) => s.id === stop.id) : -1;
+  // By default: where it is now on its own day, at the end of another day.
+  const chosen = Math.min(Math.max(position ?? (current >= 0 ? current : others.length), first), others.length);
+  const places = Array.from({ length: others.length - first + 1 }, (_, i) => first + i);
+  const same = chosen === current;
+  const installers = edits.installers.some((i) => i.id === plan.installerId) ? edits.installers : [{ id: plan.installerId, name: plan.installerName }, ...edits.installers];
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!same && date) edits.onMove({ installerId, date, position: chosen });
+  };
+  return (
+    <form className="move-form" onSubmit={submit} aria-label={t('plan.edit.moveTo')}>
+      <h3>{t('plan.edit.moveTo')}</h3>
+      <Field label={t('plan.installer')}>
+        <select
+          value={installerId}
+          onChange={(e) => {
+            setInstallerId(e.target.value);
+            setPosition(null);
+          }}
+        >
+          {installers.map((i) => (
+            <option key={i.id} value={i.id}>
+              {i.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label={t('plan.edit.day')}>
+        <input
+          type="date"
+          value={date}
+          min={today()}
+          required
+          onChange={(e) => {
+            setDate(e.target.value);
+            setPosition(null);
+          }}
+        />
+      </Field>
+      <Field label={t('plan.edit.position')}>
+        <select value={chosen} disabled={target.isPending} onChange={(e) => setPosition(Number(e.target.value))}>
+          {places.map((p) => (
+            <option key={p} value={p}>
+              {p < others.length ? t('plan.edit.before', { address: others[p].project ? formatAddress(others[p].project) : '' }) : t('plan.edit.last')}
+            </option>
+          ))}
+        </select>
+      </Field>
+      {same && <p className="muted small-text">{t('plan.edit.samePlace')}</p>}
+      <Button type="submit" variant="primary" busy={edits.busy} disabled={same || !date || target.isPending}>
+        {t('plan.edit.move')}
+      </Button>
+    </form>
   );
 }

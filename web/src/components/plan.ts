@@ -15,6 +15,28 @@ export function clockMinutes(clock: string): number {
 
 export const jobsOf = (plan: DayPlan): PlanStop['jobs'] => plan.stops.flatMap((s) => s.jobs);
 
+/** The visits of a plan, in order (the stops a move's `position` counts). */
+export const jobStops = (plan: DayPlan | null | undefined): PlanStop[] => (plan ? plan.stops.filter((s) => s.type === 'JOB') : []);
+
+/** Work at the stop has started (or is done): it stays where it is. */
+export const stopStarted = (stop: PlanStop): boolean => stop.jobs.some((j) => j.phase !== 'REQUESTED' && j.phase !== 'PLANNED');
+
+/** A stop that can't be moved or taken out: its work has started, or its plan is done. */
+export const stopLocked = (plan: DayPlan, stop: PlanStop): boolean => plan.status === 'DONE' || stopStarted(stop);
+
+/**
+ * The first place a stop can go in a plan: after every visit whose work has started.
+ * `without` is the stop being moved, which doesn't count.
+ */
+export function firstOpenPosition(plan: DayPlan | null | undefined, without?: string): number {
+  const stops = jobStops(plan).filter((s) => s.id !== without);
+  let first = 0;
+  stops.forEach((s, i) => {
+    if (stopStarted(s)) first = i + 1;
+  });
+  return first;
+}
+
 /** The hours a set of day plans covers, whole hours, at least 07:00 to 17:00. */
 export function timeWindow(plans: DayPlan[]): { start: number; end: number } {
   let start = 7 * 60;

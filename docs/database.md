@@ -588,6 +588,7 @@ erDiagram
     route_stops ||--o{ route_stop_jobs : route_stop_id
     route_stops ||--o{ route_stop_loads : route_stop_id
     day_plans ||--o{ route_stops : day_plan_id
+    day_plans |o--o{ day_plan_changes : day_plan_id
     day_plans {
         uuid id PK
         uuid installer_id FK "to users"
@@ -596,8 +597,27 @@ erDiagram
         day_plan_status status
         integer total_drive_seconds "optional"
         integer total_distance_meters "optional"
+        jsonb warnings
+        timestamptz changed_at "optional"
+        timestamptz installer_seen_at "optional"
         timestamptz created_at
         timestamptz updated_at
+    }
+    day_plan_changes {
+        uuid id PK
+        uuid day_plan_id FK "optional, set null"
+        uuid installer_id FK "to users"
+        date date
+        day_plan_change_kind kind
+        uuid route_stop_id "optional"
+        uuid project_id FK "to projects, optional"
+        uuid_list job_ids
+        timestamptz previous_arrival "optional"
+        timestamptz planned_arrival "optional"
+        integer previous_position "optional"
+        integer position "optional"
+        uuid changed_by_id FK "to users, optional"
+        timestamptz created_at
     }
     route_stops {
         uuid id PK
@@ -627,7 +647,8 @@ erDiagram
 
 | Table | What it holds |
 | --- | --- |
-| `day_plans` | One installer, one van, one day: status draft → published → under way → done. |
+| `day_plans` | One installer, one van, one day: status draft → published → under way → done. `warnings`: the problems the planner accepted at the last change by hand (codes in [domain.md](domain.md#changing-plans-by-hand)); `changed_at`: last change by hand while published; `installer_seen_at`: when the installer last confirmed seeing the plan (changes after it are flagged in the app). |
+| `day_plan_changes` | What a change by hand did to a published plan, per stop: added, removed, or rescheduled (other time or order), with arrival and place before and after. Installer and date are kept when the plan itself is removed. For the installer's notification. |
 | `route_stops` | The stops in order: start, project, warehouse, end, with planned times and driving from the stop before. |
 | `route_stop_jobs` | The jobs done at a project stop, in order. |
 | `route_stop_loads` | What to load (positive) or unload (negative) at a warehouse stop. |
@@ -681,6 +702,7 @@ The only values fixed in code: what the workflow engine, planner and stock do wi
 | Enum | Values |
 | --- | --- |
 | `advertisement_phase` | REQUESTED, ACTIVE, REMOVED, CANCELLED |
+| `day_plan_change_kind` | STOP_ADDED, STOP_REMOVED, STOP_RESCHEDULED |
 | `day_plan_status` | DRAFT, PUBLISHED, IN_PROGRESS, DONE |
 | `invoice_status` | DRAFT, ISSUED, PAID, CANCELLED |
 | `item_kind` | MATERIAL, TOOL |

@@ -13,4 +13,9 @@ export class PlanningPolicy {
   read(user: Actor | null): boolean {
     return office(user) || user?.role === 'INSTALLER';
   }
+
+  /** Confirming a plan was seen is the installer's own (the service checks it is their plan). */
+  confirmSeen(user: Actor | null): boolean {
+    return user?.role === 'INSTALLER';
+  }
 }

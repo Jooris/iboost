@@ -60,10 +60,21 @@ export const materialDirection = pgEnum('material_direction', ['OUT', 'IN']);
 export const stockLocationType = pgEnum('stock_location_type', ['WAREHOUSE', 'VAN', 'SITE']);
 export const dayPlanStatus = pgEnum('day_plan_status', ['DRAFT', 'PUBLISHED', 'IN_PROGRESS', 'DONE']);
 export const routeStopType = pgEnum('route_stop_type', ['START', 'JOB', 'WAREHOUSE', 'END']);
+/** What a change by hand did to a published day plan, for the installer's notification. */
+export const dayPlanChangeKind = pgEnum('day_plan_change_kind', ['STOP_ADDED', 'STOP_REMOVED', 'STOP_RESCHEDULED']);
 export const invoiceStatus = pgEnum('invoice_status', ['DRAFT', 'ISSUED', 'PAID', 'CANCELLED']);
 
 /** A text in every UI language. */
 export type Labels = { nl: string; fr: string; en: string };
+
+/** A problem with a day plan the planner accepted when changing it by hand (see docs/domain.md). */
+export type DayPlanWarning =
+  | { code: 'DAY_TOO_LONG'; minutesLate: number }
+  | { code: 'VAN_OVER_CAPACITY'; excessLiters: number; excessKg: number }
+  | { code: 'NOT_WORKING' }
+  | { code: 'ABSENT' }
+  | { code: 'HOLIDAY' }
+  | { code: 'DEADLINE'; jobId: string; deadline: string; daysLate: number };
 
 // ---------------------------------------------------------------- shared columns
 
@@ -740,10 +751,46 @@ export const dayPlans = pgTable(
     status: dayPlanStatus().notNull().default('DRAFT'),
     totalDriveSeconds: integer('total_drive_seconds'),
     totalDistanceMeters: integer('total_distance_meters'),
+    /** Problems the planner accepted when last changing the plan by hand. Empty after a planning run. */
+    warnings: jsonb().$type<DayPlanWarning[]>().notNull().default([]),
+    /** Last change by hand while the plan was published (see day_plan_changes). */
+    changedAt: timestamp('changed_at', { withTimezone: true }),
+    /** When the installer last confirmed they saw the plan; changes after this are still to see. */
+    installerSeenAt: timestamp('installer_seen_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [uniqueIndex('day_plans_installer_date_uq').on(t.installerId, t.date)],
+);
+
+/**
+ * What changed by hand in published day plans: one row per stop added, removed or moved in time
+ * or order. Kept when the plan itself goes (its last stop was taken out), so installer and date
+ * are stored too. The installer's notification reads these.
+ */
+export const dayPlanChanges = pgTable(
+  'day_plan_changes',
+  {
+    id: id(),
+    dayPlanId: uuid('day_plan_id').references(() => dayPlans.id, { onDelete: 'set null' }),
+    installerId: uuid('installer_id')
+      .notNull()
+      .references(() => users.id),
+    date: date({ mode: 'string' }).notNull(),
+    kind: dayPlanChangeKind().notNull(),
+    /** The stop; no reference, as it may be gone later. */
+    routeStopId: uuid('route_stop_id'),
+    projectId: uuid('project_id').references(() => projects.id),
+    jobIds: uuid('job_ids').array().notNull(),
+    previousArrival: timestamp('previous_arrival', { withTimezone: true }),
+    plannedArrival: timestamp('planned_arrival', { withTimezone: true }),
+    /** 0-based place among the plan's job stops, before and after. */
+    previousPosition: integer('previous_position'),
+    position: integer(),
+    changedById: uuid('changed_by_id').references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index('day_plan_changes_installer_idx').on(t.installerId, t.date), index('day_plan_changes_plan_idx').on(t.dayPlanId, t.createdAt)],
 );
 
 export const routeStops = pgTable(
