@@ -3,7 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import type { Locale, Role } from '../api/types';
 import { useAuth, useUser } from '../auth/auth-context';
 import { isImmo } from '../auth/roles';
-import { adminSectionsFor } from '../pages/admin/admin-shared';
+import { adminSectionsFor, useTestDataEnabled } from '../pages/admin/admin-shared';
 import { useI18n } from '../i18n/i18n-context';
 import type { MessageKey } from '../i18n/messages';
 import { ThemeToggle } from './ThemeToggle';
@@ -48,7 +48,8 @@ export function Layout() {
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
 
-  const admin = adminSectionsFor(user.role);
+  const testData = useTestDataEnabled(user.role);
+  const admin = adminSectionsFor(user.role, { testData });
 
   return (
     <div className={`shell${open ? ' menu-open' : ''}`}>
