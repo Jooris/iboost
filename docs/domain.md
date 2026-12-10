@@ -349,9 +349,19 @@ first day). Not yet: checking warehouse stock against the loads, breaks.
 
 Prices per immo company: per job type × advertisement type (with ImmoBoost defaults for
 companies without their own price), plus the urgency surcharge, plus billable materials.
-One invoice per immo company per invoice period (setting; default monthly) collects all jobs in
-the `ACCEPTED` phase; issuing it moves them to the default `INVOICED` status. Amounts are stored
-in euro cents; the VAT rate and payment term are settings (default 21 %, 30 days).
+A price-list entry is valid from a date (and optionally until one); a job is priced at its planned
+day (or the day it was requested), the company's own price before the default and the latest
+starting one first. Installers don't see prices.
+
+An admin makes an invoice per immo company, usually once per invoice period (setting; default
+monthly): a **draft** with the company's jobs in the `ACCEPTED` phase that are on no other invoice,
+all ticked; jobs can be left out or taken off the draft again, and a job without a price can't be
+added. **Issuing** numbers it (`YYYY-0001`, gapless per year), sets the due date and moves its jobs
+to the default `INVOICED` status; after that it can't change, only be marked **paid**. Lines are
+stored with their prices (a line for the work with its urgency surcharge, one per billable
+material), so later price changes don't touch issued invoices. The immo company sees its issued
+invoices and the approved work still to be invoiced, never drafts. Amounts are stored in euro
+cents; the VAT rate and payment term are settings (default 21 %, 30 days).
 
 Work the customer doesn't react to is approved automatically after 5 working days (see
 *Job*), so it doesn't hold up invoicing.

@@ -52,12 +52,20 @@ export class JobStatusService {
     return this.apply(tx, change, actor);
   }
 
+  /**
+   * A move the engine makes on someone's behalf, inside their transaction (e.g. issuing an invoice
+   * moves its jobs to Invoiced): no configured transition is needed, and the person is recorded.
+   */
+  moveIn(tx: Tx, actor: Actor, change: StatusChange): Promise<StatusChangeResult> {
+    return this.apply(tx, change, actor, false);
+  }
+
   /** The engine changes a job's status by itself (automatic transition): no role check. */
   changeStatusAutomatically(change: StatusChange): Promise<StatusChangeResult> {
     return this.db.transaction((tx) => this.apply(tx, change, null));
   }
 
-  private async apply(tx: Tx, change: StatusChange, actor: Actor | null): Promise<StatusChangeResult> {
+  private async apply(tx: Tx, change: StatusChange, actor: Actor | null, checked = actor !== null): Promise<StatusChangeResult> {
     // Lock the job, then its project: changes on one project are serialised, so two jobs
     // finishing at once can't both miss that they were the last ones.
     const [job] = await tx
@@ -94,7 +102,7 @@ export class JobStatusService {
       .where(and(eq(jobStatuses.id, change.toStatusId), eq(jobStatuses.active, true)));
     if (!to) throw new WorkflowError('Unknown status');
 
-    if (actor) {
+    if (actor && checked) {
       const transitions = await tx
         .select()
         .from(jobStatusTransitions)

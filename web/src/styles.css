@@ -669,3 +669,15 @@ td.minus { color: var(--danger); }
 .summary-list { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0; }
 .summary-list dt { color: var(--muted); }
 .summary-list dd { margin: 0; white-space: pre-line; }
+
+/* ---------------------------------------------------------------- prices & invoices */
+.price { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.price.missing { color: var(--warning); font-weight: 500; }
+.price-breakdown { max-width: 420px; }
+.dialog:has(.wide-dialog) { width: min(960px, 100%); }
+.row-link.danger { color: var(--danger); }
+.invoice-lines .material-line td { color: var(--muted); font-size: 0.9rem; }
+.invoice-lines .indent { padding-left: 1rem; }
+.invoice-list > li { padding: 0; margin-bottom: 0.6rem; }
+.invoice-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; width: 100%; padding: 0.8rem 1rem; text-align: left; }
+.invoice-head .price { margin-left: auto; }

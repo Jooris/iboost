@@ -22,8 +22,8 @@ async function renderAs(role: string, path = '/', pattern?: string) {
 }
 
 describe('sidebar', () => {
-  it('shows an immo agent their projects and approvals, and no administration', async () => {
-    expect(linksIn(await renderAs('IMMO_AGENT'))).toEqual(['🏠Projecten', '✅Goedkeuringen']);
+  it('shows an immo agent their projects, approvals and invoices, and no administration', async () => {
+    expect(linksIn(await renderAs('IMMO_AGENT'))).toEqual(['🏠Projecten', '✅Goedkeuringen', '🧾Facturen']);
     expect(screen.queryByRole('navigation', { name: 'Beheer' })).not.toBeInTheDocument();
   });
 

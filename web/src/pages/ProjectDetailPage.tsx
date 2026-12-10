@@ -6,6 +6,7 @@ import { useConfig } from '../api/config';
 import type { Advertisement, InstallationMethod, Item, JobDetail, NextStatus, ProjectDetail, ProjectJob } from '../api/types';
 import { useUser } from '../auth/auth-context';
 import { isImmo } from '../auth/roles';
+import { PriceTag } from '../components/JobPriceView';
 import { MapView } from '../components/MapView';
 import { Button, Dialog, Empty, ErrorMessage, Field, Loading, StatusBadge } from '../components/ui';
 import { formatAddress } from '../format';
@@ -140,6 +141,7 @@ export function ProjectDetailPage() {
                         {t('projects.openJob')}: <Link to={`/jobs/${job.id}`}>{label(config.row('job-types', job.typeId)?.label)}</Link>{' '}
                         <StatusBadge row={config.row('job-statuses', job.statusId)} />{' '}
                         <span className="muted">{jobWhen(job, jobPhase(job), t, date)}</span>
+                        {job.price && <> · <PriceTag price={job.price} /></>}
                       </div>
                     ) : (
                       <div className="muted small-text">{t('projects.noOpenJob')}</div>
@@ -277,6 +279,7 @@ function ApprovalCard({ job, adTitle, customer, projectId }: { job: ProjectJob; 
       <strong>✅ {customer ? t('detail.waitingForYou') : t('detail.toCheck')}</strong>
       <div className="small-text">
         {label(config.row('job-types', job.typeId)?.label)} · {adTitle} · {t('review.doneOn', { date: date(job.statusChangedAt) })}
+        {job.price && <> · <PriceTag price={job.price} /></>}
       </div>
       {job.description && <div className="quote">“{job.description}”</div>}
       {detail.isPending ? (
@@ -357,6 +360,7 @@ function History({ project, adTitle }: { project: ProjectDetail; adTitle: (adId:
                     <strong>{label(config.row('job-types', j.typeId)?.label)}</strong>
                   </Link>
                   <StatusBadge row={status} />
+                  <PriceTag price={j.price} />
                 </div>
                 <div className="muted small-text">
                   {[adTitle(j.advertisementId), date(j.statusChangedAt), `${t('projects.urgency').toLowerCase()} ${label(config.row('urgencies', j.urgencyId)?.label).toLowerCase()}`]

@@ -18,6 +18,8 @@ import {
 import { defaultAdvertisementStateId, defaultProjectStatusId } from '../jobs/phase-defaults.js';
 import { loadProjectState, type ProjectState } from '../jobs/project-state.js';
 import { WorkflowApplier } from '../jobs/workflow-applier.js';
+import { seesPrices } from '../pricing/pricing.policy.js';
+import { PricingService } from '../pricing/pricing.service.js';
 import {
   planAddAdvertisement,
   planMarkSigned,
@@ -78,6 +80,7 @@ export class ProjectsService {
   constructor(
     @InjectDrizzle() private readonly db: Database,
     private readonly workflow: WorkflowApplier,
+    private readonly pricing: PricingService,
   ) {}
 
   // ---------------------------------------------------------------- reading
@@ -149,7 +152,8 @@ export class ProjectsService {
       .from(jobs)
       .where(eq(jobs.projectId, id))
       .orderBy(asc(jobs.createdAt));
-    return { ...present(project), advertisements: ads, jobs: projectJobs };
+    const prices = seesPrices(actor) ? await this.pricing.priceJobs(projectJobs.map((j) => j.id)) : new Map();
+    return { ...present(project), advertisements: ads, jobs: projectJobs.map((j) => ({ ...j, price: prices.get(j.id) ?? null })) };
   }
 
   // ---------------------------------------------------------------- writing

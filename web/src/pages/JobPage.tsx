@@ -8,6 +8,7 @@ import { useUser } from '../auth/auth-context';
 import { isOffice } from '../auth/roles';
 import { navigationUrl, wazeUrl } from '../components/map';
 import { MapView } from '../components/MapView';
+import { PriceBreakdown } from '../components/JobPriceView';
 import { Button, Dialog, ErrorMessage, Field, Loading, StatusBadge } from '../components/ui';
 import { formatAddress } from '../format';
 import { useI18n } from '../i18n/i18n-context';
@@ -135,6 +136,13 @@ export function JobPage() {
           </p>
         )}
       </div>
+
+      {j.price && (
+        <div className="job-section">
+          <h2>{t('price.title')}</h2>
+          <PriceBreakdown price={j.price} />
+        </div>
+      )}
 
       <div className="job-section">
         <h2>{t('jobs.materials')}</h2>

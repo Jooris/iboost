@@ -18,10 +18,12 @@ import { DbModule } from './db/db.module.js';
 import { HealthController } from './health/health.controller.js';
 import { mailModule } from './mail.config.js';
 import { storageModule } from './storage.config.js';
+import { InvoicingModule } from './invoicing/invoicing.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { PhotosModule } from './photos/photos.module.js';
 import { PlanningModule } from './planning/planning.module.js';
+import { PricingModule } from './pricing/pricing.module.js';
 import { ProjectsModule } from './projects/projects.module.js';
 import { StockModule } from './stock/stock.module.js';
 import { TestDataModule } from './test-data/test-data.module.js';
@@ -70,6 +72,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     PlanningModule,
     NotificationsModule,
     PhotosModule,
+    PricingModule,
+    InvoicingModule,
     // TEMPORARY: test data generator, only active with TEST_DATA_ENABLED=true.
     TestDataModule,
     // Distributed tracing, auto-correlated logs, request/job metrics, error

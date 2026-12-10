@@ -15,6 +15,8 @@ export const ADMIN_SECTIONS: { path: string; key: MessageKey; roles: Role[]; tes
   { path: 'lists', key: 'admin.lists', roles: ['ADMIN'] },
   { path: 'transitions', key: 'admin.transitions', roles: ['ADMIN'] },
   { path: 'holidays', key: 'admin.holidays', roles: ['ADMIN'] },
+  { path: 'pricing', key: 'admin.pricing', roles: ['ADMIN'] },
+  { path: 'invoicing', key: 'admin.invoicing', roles: ['ADMIN'] },
   { path: 'settings', key: 'admin.settings', roles: ['ADMIN'] },
   // TEMPORARY: only shown while the API has TEST_DATA_ENABLED=true.
   { path: 'test-data', key: 'admin.testData', roles: ['ADMIN'], testData: true },
