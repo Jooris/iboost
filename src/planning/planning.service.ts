@@ -12,7 +12,6 @@ import {
   jobStatuses,
   projects,
   routeStopJobs,
-  routeStopLoads,
   routeStops,
   stockLevels,
   stockLocations,
@@ -25,10 +24,12 @@ import {
 import { SettingsService } from '../settings/settings.service.js';
 import { localDate, type WorkCalendar } from '../workflow/working-days.js';
 import type { PlanningRun } from './planning.schemas.js';
+import { writeRoute } from './route-writer.js';
 import { solve } from './solver/solver.js';
 import type { ItemSize, Quantities, SolverInput, SolverInstaller, SolverJob, SolverResult, TimeWindow } from './solver/types.js';
 import { OsrmTravelTimes, TravelTimes } from './travel/travel-times.js';
-import { addDays, datesBetween, isoWeekday, secondsOfDay, zonedInstant } from './zoned-time.js';
+import { addDays, datesBetween, zonedInstant } from './zoned-time.js';
+import { workingWindow } from './working-window.js';
 
 export type UnplannedJobReason = SolverResult['unplanned'][number]['reason'] | 'NO_LOCATION';
 
@@ -136,19 +137,7 @@ export class PlanningService {
       for (const date of days) {
         if (busy.some((b) => b.installerId === installerId && b.date === date)) continue;
         if (absent.some((a) => a.installerId === installerId && a.startDate <= date && date <= a.endDate)) continue;
-        const weekday = isoWeekday(date);
-        let window: TimeWindow | undefined;
-        if (own.length > 0) {
-          const periods = own.filter((s) => s.weekday === weekday);
-          if (periods.length > 0) {
-            window = {
-              start: Math.min(...periods.map((p) => secondsOfDay(p.startTime))),
-              end: Math.max(...periods.map((p) => secondsOfDay(p.endTime))),
-            };
-          }
-        } else if (calendar.workingWeekdays.includes(weekday)) {
-          window = { start: secondsOfDay(dayStart), end: secondsOfDay(dayEnd) };
-        }
+        const window = workingWindow(own, date, { workingWeekdays: calendar.workingWeekdays, dayStart, dayEnd });
         if (window && date === today) window.start = Math.max(window.start, nowSeconds);
         if (window && window.start < window.end) result[date] = window;
       }
@@ -318,7 +307,6 @@ export class PlanningService {
     // Open jobs left in a published plan (e.g. set back to requested by hand) are planned anew.
     if (loaded.candidateIds.length > 0) await tx.delete(routeStopJobs).where(inArray(routeStopJobs.jobId, loaded.candidateIds));
 
-    const at = (date: string, seconds: number) => zonedInstant(date, Math.round(seconds), loaded.timeZone);
     const plans = [];
     for (const route of result.routes) {
       const [plan] = await tx
@@ -332,29 +320,7 @@ export class PlanningService {
           totalDistanceMeters: Math.round(route.distanceMeters),
         })
         .returning({ id: dayPlans.id });
-      for (const [sequence, stop] of route.stops.entries()) {
-        const [row] = await tx
-          .insert(routeStops)
-          .values({
-            dayPlanId: plan.id,
-            sequence,
-            type: stop.type,
-            projectId: stop.projectId ?? null,
-            warehouseId: stop.warehouseId ?? null,
-            plannedArrival: at(route.date, stop.arrival),
-            plannedDeparture: at(route.date, stop.departure),
-            driveSecondsFromPrevious: Math.round(stop.driveSeconds),
-            distanceMetersFromPrevious: Math.round(stop.distanceMeters),
-          })
-          .returning({ id: routeStops.id });
-        if (stop.jobIds.length > 0) {
-          await tx.insert(routeStopJobs).values(stop.jobIds.map((jobId, i) => ({ routeStopId: row.id, jobId, sequence: i })));
-        }
-        const loads = Object.entries(stop.loads);
-        if (loads.length > 0) {
-          await tx.insert(routeStopLoads).values(loads.map(([itemId, quantity]) => ({ routeStopId: row.id, itemId, quantity })));
-        }
-      }
+      await writeRoute(tx, { dayPlanId: plan.id, date: route.date, timeZone: loaded.timeZone, stops: route.stops });
       plans.push({
         id: plan.id,
         installerId: route.installerId,

@@ -267,9 +267,60 @@ The planner reviews the drafts and **publishes** them: the jobs move to the defa
 status (through the configured transitions) and are assigned to the installer, who then sees
 the plan. A published plan can be taken back to draft as long as none of its work has started;
 its jobs go back to the default `REQUESTED` status. Running the planner again replaces the
-drafts of that period.
+drafts of that period (changes by hand to drafts included).
 
-Not yet: moving jobs between plans by hand, checking warehouse stock against the loads, breaks.
+### Changing plans by hand
+
+The planner has the last word: drafts and published plans can be changed by hand.
+
+- **Move a stop** (`POST /planning/moves` with `routeStopId`): to another place in the same
+  day, another day and/or another installer. All jobs of the stop go along; the stop keeps its
+  id. `position` is the 0-based place among the job stops of the target plan, counted without
+  the stop being moved.
+- **Plan open jobs** (`POST /planning/moves` with `jobIds`): jobs in the `REQUESTED` phase that
+  are in no plan, all at one project, become one stop at the chosen place.
+- **Take a stop out** (`DELETE /planning/stops/:id`): its jobs are to be planned again.
+
+Every changed day is driven again in its new order: planned times, driving from the stop
+before, warehouse visits, loads and the plan's totals. A plan left without job stops is removed.
+A day without a plan gets a new one: published when the stop came from a published plan (its
+jobs stay planned and communicated), a draft otherwise.
+
+**Warnings, not refusals.** The change is worked out first. Each problem is a warning with a
+fixed code and its numbers, for a translated text:
+
+| Code | Meaning |
+| --- | --- |
+| `DAY_TOO_LONG` | back home after the working hours (`minutesLate`) |
+| `VAN_OVER_CAPACITY` | the load doesn't fit in the van (`excessLiters`, `excessKg`, at its fullest) |
+| `NOT_WORKING` | the installer doesn't work that weekday (the day is driven in the default hours) |
+| `ABSENT` | the installer is absent that day |
+| `HOLIDAY` | public holiday |
+| `DEADLINE` | a moved job comes after its deadline (`jobId`, `deadline`, `daysLate`) |
+| `PUBLISHED_PLAN` | published plans change (`plans`: installer and date of each); the installers are notified |
+
+The day warnings are those of the day the stop lands in. Without `force` and with warnings,
+nothing is saved and the answer is 409 with `{ warnings }`; with `force: true` (or
+`?force=true`), or without warnings, the change is saved and the answer is the changed day
+plans, the ids of removed plans and the warnings. A day plan keeps the day warnings of its last
+change by hand (`warnings`, shown again after a reload); a planning run starts it empty.
+
+It is refused (409) only when nothing can be saved or the work is under way: work at the stop
+has started (a job past planned, or arrived), a place before a stop whose work has started, a
+plan that is done, an installer without a van (or a van without home base), a cancelled job or
+one that is no longer to be planned, and days before today.
+
+**Jobs follow the plan they are in**: in a published plan they get the default `PLANNED` status
+(through the configured transitions), the installer and the date; in a draft, or taken out,
+they go back to the default `REQUESTED` status, without installer or date.
+
+**Published plans record what changed**, for the installer's notification: the plan's
+`changed_at`, and in `day_plan_changes` a row per stop added, removed, or moved in time or
+order. After the change is saved, a `DayPlanChanged` event (`day-plan.changed`) goes out per
+published plan, with the installer, the date and the changes.
+
+Van contents at the start of a changed day are the van's stock now (as for a planning run's
+first day). Not yet: checking warehouse stock against the loads, breaks.
 
 ## Invoicing
 

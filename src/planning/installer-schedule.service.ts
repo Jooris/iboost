@@ -1,15 +1,22 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, asc, eq, gte } from 'drizzle-orm';
+import { and, asc, eq, gte, lte } from 'drizzle-orm';
 import type { Actor } from '../auth/actor.js';
 import type { Database, Tx } from '../db/database.js';
 import { absences, users, workSchedules } from '../db/schema.js';
+import { SettingsService } from '../settings/settings.service.js';
+import type { WorkCalendar } from '../workflow/working-days.js';
 import type { AbsenceInput, WorkScheduleInput } from './planning.schemas.js';
+import { workingWindow } from './working-window.js';
+import { secondsOfDay } from './zoned-time.js';
 
 /** Installers' weekly working hours and days off: the planner's availability. */
 @Injectable()
 export class InstallerScheduleService {
-  constructor(@InjectDrizzle() private readonly db: Database) {}
+  constructor(
+    @InjectDrizzle() private readonly db: Database,
+    private readonly settings: SettingsService,
+  ) {}
 
   async schedule(actor: Actor, installerId: string) {
     await this.installer(this.db, actor, installerId);
@@ -56,6 +63,33 @@ export class InstallerScheduleService {
       .where(and(eq(absences.id, absenceId), eq(absences.installerId, installerId)))
       .returning({ id: absences.id });
     if (deleted.length === 0) throw new NotFoundException('Absence not found');
+  }
+
+  /**
+   * Whether the installer works on a date: their working hours from the weekly schedule (or
+   * the defaults), whether they are absent, and whether it is a public holiday.
+   */
+  async availabilityOn(db: Database | Tx, installerId: string, date: string, calendar: WorkCalendar) {
+    const [schedule, absent, dayStart, dayEnd] = await Promise.all([
+      db
+        .select({ weekday: workSchedules.weekday, startTime: workSchedules.startTime, endTime: workSchedules.endTime })
+        .from(workSchedules)
+        .where(eq(workSchedules.installerId, installerId)),
+      db
+        .select({ id: absences.id })
+        .from(absences)
+        .where(and(eq(absences.installerId, installerId), lte(absences.startDate, date), gte(absences.endDate, date))),
+      this.settings.get('defaultWorkdayStart', db),
+      this.settings.get('defaultWorkdayEnd', db),
+    ]);
+    return {
+      /** Undefined when the installer doesn't work that weekday. */
+      window: workingWindow(schedule, date, { workingWeekdays: calendar.workingWeekdays, dayStart, dayEnd }),
+      /** The default working hours, for a day they don't work. */
+      defaultWindow: { start: secondsOfDay(dayStart), end: secondsOfDay(dayEnd) },
+      absent: absent.length > 0,
+      holiday: calendar.holidays.has(date),
+    };
   }
 
   /** The installer, if the actor may see them: office staff, or installers themselves. */

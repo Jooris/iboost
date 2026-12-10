@@ -57,6 +57,11 @@ export class DayPlansService {
     return plan;
   }
 
+  /** Plans by id, as list() gives them (for the planner). */
+  byIds(ids: string[]) {
+    return ids.length > 0 ? this.load(this.db, inArray(dayPlans.id, ids)) : Promise.resolve([]);
+  }
+
   /** Sends the plan to the installer. Jobs that were cancelled or changed meanwhile are left out. */
   async publish(actor: Actor, id: string) {
     await this.db.transaction(async (tx) => {
@@ -132,6 +137,8 @@ export class DayPlansService {
         licensePlate: vans.licensePlate,
         totalDriveSeconds: dayPlans.totalDriveSeconds,
         totalDistanceMeters: dayPlans.totalDistanceMeters,
+        warnings: dayPlans.warnings,
+        changedAt: dayPlans.changedAt,
       })
       .from(dayPlans)
       .innerJoin(users, eq(users.id, dayPlans.installerId))
