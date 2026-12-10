@@ -3,11 +3,13 @@ import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api/client';
 import { useConfig } from '../api/config';
-import type { CatalogItem, DayPlan, Job, JobDetail, Page, PlanningRunResult, ScheduleRow } from '../api/types';
+import type { Absence, AdminUser, CatalogItem, DayPlan, Job, JobDetail, Page, PlanningRunResult, ScheduleRow } from '../api/types';
+import { InstallerFilter } from '../components/InstallerFilter';
+import { availability, useHiddenInstallers, type Availability, type InstallerRow } from '../components/installers';
 import { PlanStops } from '../components/PlanStops';
 import { StopPanel } from '../components/StopPanel';
 import { jobsOf, lateJobs, minuteOfDay, overrun, stones, timeWindow } from '../components/plan';
-import { Button, Card, Dialog, Empty, ErrorMessage, Field, Loading, Tile } from '../components/ui';
+import { Button, Card, Chip, Dialog, Empty, ErrorMessage, Field, Loading, Tile } from '../components/ui';
 import { addDays, isoWeek, mondayOf, today } from '../dates';
 import { formatAddress } from '../format';
 import { useI18n } from '../i18n/i18n-context';
@@ -69,7 +71,30 @@ export function PlanningPage() {
     staleTime: 10 * 60_000,
   });
   const stoneItemIds = useMemo(() => new Set((stoneItems.data ?? []).map((i) => i.id)), [stoneItems.data]);
-  const dayPlans = useMemo(() => [...(plans.data ?? [])].sort((a, b) => a.installerName.localeCompare(b.installerName)), [plans.data]);
+
+  // Every active installer, with or without a plan, and anyone else who has a plan in view (an inactive installer, say).
+  const activeInstallers = useQuery({
+    queryKey: ['users', 'INSTALLER', 'active'],
+    queryFn: () => api.get<AdminUser[]>('/users', { role: 'INSTALLER', active: true }),
+    staleTime: 5 * 60_000,
+  });
+  const roster = useMemo(() => {
+    const rows = new Map<string, InstallerRow>();
+    for (const u of activeInstallers.data ?? []) rows.set(u.id, { id: u.id, name: `${u.firstName} ${u.lastName}`, plate: null, listed: true });
+    for (const p of plans.data ?? []) {
+      const row = rows.get(p.installerId);
+      if (row) row.plate ??= p.licensePlate;
+      else rows.set(p.installerId, { id: p.installerId, name: p.installerName, plate: p.licensePlate, listed: false });
+    }
+    return [...rows.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [activeInstallers.data, plans.data]);
+  const [hidden, setHidden] = useHiddenInstallers();
+  const shownRows = roster.filter((r) => !hidden.has(r.id));
+  const filtered = shownRows.length < roster.length;
+  const dayPlans = useMemo(
+    () => [...(plans.data ?? [])].filter((p) => !hidden.has(p.installerId)).sort((a, b) => a.installerName.localeCompare(b.installerName)),
+    [plans.data, hidden],
+  );
   const jobIds = [...new Set(dayPlans.flatMap((p) => jobsOf(p).map((j) => j.id)))];
   const jobDetails = useQueries({
     queries: jobIds.map((id) => ({ queryKey: ['job', id], queryFn: () => api.get<JobDetail>(`/jobs/${id}`), staleTime: 60_000 })),
@@ -77,8 +102,8 @@ export function PlanningPage() {
   const details = new Map<string, JobDetail>();
   for (const q of jobDetails) if (q.data) details.set(q.data.id, q.data);
 
-  // Too long a day: the return home against the installer's working hours.
-  const installerIds = [...new Set(dayPlans.map((p) => p.installerId))];
+  // Too long a day: the return home against the installer's working hours. With the days off: who is away.
+  const installerIds = shownRows.map((r) => r.id);
   const schedules = useQueries({
     queries: installerIds.map((id) => ({
       queryKey: ['schedule', id],
@@ -86,7 +111,20 @@ export function PlanningPage() {
       staleTime: 10 * 60_000,
     })),
   });
+  const absences = useQueries({
+    queries: installerIds.map((id) => ({
+      queryKey: ['absences', id, from],
+      queryFn: () => api.get<Absence[]>(`/installers/${id}/absences`, { from }),
+      staleTime: 5 * 60_000,
+    })),
+  });
   const scheduleOf = (installerId: string) => schedules[installerIds.indexOf(installerId)]?.data;
+  const availabilityOf = (installerId: string, date: string) =>
+    availability(date, scheduleOf(installerId), absences[installerIds.indexOf(installerId)]?.data);
+
+  // "Make planning" for the chosen installers only, when some are left out; for all of them otherwise (the server's default).
+  const runIds = filtered ? shownRows.filter((r) => r.listed || !activeInstallers.data).map((r) => r.id) : undefined;
+  const runLabel = runIds ? t('plan.runFor', { n: runIds.length }) : t('plan.run');
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['day-plans'] });
@@ -112,8 +150,20 @@ export function PlanningPage() {
     return lines;
   };
   const warningCount = dayPlans.reduce((n, p) => n + warningsOf(p).length, 0);
+  const stopCount = dayPlans.reduce((n, p) => n + p.stops.filter((s) => s.type === 'JOB').length, 0);
   const hours = timeWindow(dayPlans);
   const stonesOf = (plan: DayPlan) => (stoneCategory ? stones(plan, details, stoneItemIds) : null);
+  const stoneTotal = stoneCategory
+    ? dayPlans.reduce((sum, p) => {
+        const s = stones(p, details, stoneItemIds);
+        return { out: sum.out + s.out, complete: sum.complete && s.complete };
+      }, { out: 0, complete: true })
+    : null;
+  // A column per plan of the day, and an empty one for a chosen installer without a plan.
+  const dayColumns = shownRows.flatMap((row): { row: InstallerRow; plan: DayPlan | null }[] => {
+    const own = dayPlans.filter((p) => p.installerId === row.id);
+    return own.length ? own.map((plan) => ({ row, plan })) : [{ row, plan: null }];
+  });
   const selectedPlan = selected && dayPlans.find((p) => p.id === selected.planId);
   const selectedStop = selectedPlan && selectedPlan.stops.find((s) => s.id === selected.stopId);
   const thisWeek = mondayOf(now);
@@ -159,8 +209,9 @@ export function PlanningPage() {
           {week
             ? monday !== thisWeek && <Button onClick={() => setDay(now)}>{t('plan.thisWeek')}</Button>
             : day !== now && <Button onClick={() => openDay(now)}>{t('plan.today')}</Button>}
-          <Button variant="primary" onClick={() => setRunning(true)}>
-            ⚙️ {t('plan.run')}
+          <InstallerFilter rows={roster} hidden={hidden} onChange={setHidden} />
+          <Button variant="primary" disabled={runIds?.length === 0} onClick={() => setRunning(true)}>
+            ⚙️ {runLabel}
           </Button>
         </div>
       </div>
@@ -169,6 +220,15 @@ export function PlanningPage() {
         <Tile icon="🗂️" label={t('plan.tile.toPlan')} value={toPlan.length} />
         <Tile icon="⏰" label={t('plan.tile.late')} value={toPlan.filter((j) => j.deadline < now).length} attention={toPlan.some((j) => j.deadline < now)} />
         <Tile icon="📝" label={week ? t('plan.tile.draftsWeek') : t('plan.tile.drafts')} value={dayPlans.filter((p) => p.status === 'DRAFT').length} />
+        <Tile icon="📍" label={week ? t('plan.tile.stopsWeek') : t('plan.tile.stops')} value={stopCount} />
+        {stoneTotal && (
+          <Tile
+            icon="🧱"
+            label={week ? t('plan.tile.stonesWeek') : t('plan.tile.stones')}
+            value={`${stoneTotal.out}${stoneTotal.complete ? '' : '…'}`}
+            hint={t('plan.stonesHint')}
+          />
+        )}
         <Tile icon="⚠️" label={week ? t('plan.tile.warningsWeek') : t('plan.tile.warnings')} value={warningCount} attention={warningCount > 0} />
       </div>
 
@@ -182,27 +242,31 @@ export function PlanningPage() {
           <ErrorMessage error={plans.error} />
           {plans.isPending ? (
             <Loading />
+          ) : roster.length === 0 ? (
+            <Empty>{week ? t('plan.noPlansWeek') : isWeekend(day) ? t('plan.weekend') : t('plan.noPlans')}</Empty>
+          ) : shownRows.length === 0 ? (
+            <Empty>{t('plan.filter.noneChosen')}</Empty>
           ) : week ? (
-            dayPlans.length === 0 ? (
-              <Empty>{t('plan.noPlansWeek')}</Empty>
-            ) : (
-              <WeekGrid monday={monday} plans={dayPlans} stonesOf={stonesOf} warningsOf={warningsOf} onOpen={openDay} />
-            )
-          ) : dayPlans.length === 0 ? (
-            <Empty>{isWeekend(day) ? t('plan.weekend') : t('plan.noPlans')}</Empty>
+            <WeekGrid monday={monday} rows={shownRows} plans={dayPlans} stonesOf={stonesOf} warningsOf={warningsOf} availabilityOf={availabilityOf} onOpen={openDay} />
+          ) : dayPlans.length === 0 && isWeekend(day) ? (
+            <Empty>{t('plan.weekend')}</Empty>
           ) : (
-            <div className="day-grid" style={{ gridTemplateColumns: `3.25rem repeat(${dayPlans.length}, minmax(15rem, 1fr))` }}>
+            <div className="day-grid" style={{ gridTemplateColumns: `3.25rem repeat(${dayColumns.length}, minmax(15rem, 1fr))` }}>
               <div className="day-corner" />
-              {dayPlans.map((plan) => (
-                <ColumnHeader
-                  key={plan.id}
-                  plan={plan}
-                  stoneCount={stonesOf(plan)}
-                  warnings={warningsOf(plan)}
-                  busy={act.isPending}
-                  onAction={(action) => act.mutate({ plan, action })}
-                />
-              ))}
+              {dayColumns.map(({ row, plan }) =>
+                plan ? (
+                  <ColumnHeader
+                    key={plan.id}
+                    plan={plan}
+                    stoneCount={stonesOf(plan)}
+                    warnings={warningsOf(plan)}
+                    busy={act.isPending}
+                    onAction={(action) => act.mutate({ plan, action })}
+                  />
+                ) : (
+                  <EmptyColumnHeader key={row.id} row={row} availability={availabilityOf(row.id, day)} />
+                ),
+              )}
               <div className="day-axis" style={{ height: (hours.end - hours.start) * SCALE + 12 }}>
                 {Array.from({ length: (hours.end - hours.start) / 60 + 1 }, (_, i) => (
                   <span key={i} style={{ top: i * 60 * SCALE }}>
@@ -210,18 +274,26 @@ export function PlanningPage() {
                   </span>
                 ))}
               </div>
-              {dayPlans.map((plan) => (
-                <div key={plan.id} className="day-col" style={{ backgroundSize: `100% ${60 * SCALE}px` }}>
-                  <PlanStops
-                    plan={plan}
-                    start={hours.start}
-                    end={hours.end}
-                    scale={SCALE}
-                    selectedId={selected?.planId === plan.id ? selected.stopId : null}
-                    onSelect={(stop) => setSelected({ planId: plan.id, stopId: stop.id })}
+              {dayColumns.map(({ row, plan }) =>
+                plan ? (
+                  <div key={plan.id} className="day-col" style={{ backgroundSize: `100% ${60 * SCALE}px` }}>
+                    <PlanStops
+                      plan={plan}
+                      start={hours.start}
+                      end={hours.end}
+                      scale={SCALE}
+                      selectedId={selected?.planId === plan.id ? selected.stopId : null}
+                      onSelect={(stop) => setSelected({ planId: plan.id, stopId: stop.id })}
+                    />
+                  </div>
+                ) : (
+                  <div
+                    key={row.id}
+                    className={`day-col${availabilityOf(row.id, day) === 'free' ? '' : ' unavailable'}`}
+                    style={{ backgroundSize: `100% ${60 * SCALE}px` }}
                   />
-                </div>
-              ))}
+                ),
+              )}
             </div>
           )}
         </Card>
@@ -233,6 +305,8 @@ export function PlanningPage() {
         <RunDialog
           open
           day={day}
+          installerIds={runIds}
+          label={runLabel}
           onClose={() => setRunning(false)}
           onDone={(r, from) => {
             setRunning(false);
@@ -315,21 +389,24 @@ type StoneCount = { out: number; back: number; complete: boolean } | null;
  */
 function WeekGrid({
   monday,
+  rows,
   plans,
   stonesOf,
   warningsOf,
+  availabilityOf,
   onOpen,
 }: {
   monday: string;
+  rows: InstallerRow[];
   plans: DayPlan[];
   stonesOf: (plan: DayPlan) => StoneCount;
   warningsOf: (plan: DayPlan) => string[];
+  availabilityOf: (installerId: string, date: string) => Availability;
   onOpen: (date: string) => void;
 }) {
   const { t, date, time } = useI18n();
   const now = today();
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).filter((d) => !isWeekend(d) || plans.some((p) => p.date === d));
-  const installers = [...new Map(plans.map((p) => [p.installerId, { id: p.installerId, name: p.installerName, plate: p.licensePlate }])).values()];
   const planOf = new Map(plans.map((p) => [`${p.installerId}|${p.date}`, p]));
 
   return (
@@ -347,7 +424,7 @@ function WeekGrid({
           </div>
         ))}
       </div>
-      {installers.map((installer) => (
+      {rows.map((installer) => (
         <div role="row" className="week-row" key={installer.id}>
           <div role="rowheader" className="week-inst">
             <div className="avatar" aria-hidden="true">
@@ -355,15 +432,16 @@ function WeekGrid({
             </div>
             <div>
               <strong>{installer.name}</strong>
-              <div className="muted small-text">{installer.plate}</div>
+              {installer.plate && <div className="muted small-text">{installer.plate}</div>}
             </div>
           </div>
           {days.map((d) => {
             const plan = planOf.get(`${installer.id}|${d}`);
             if (!plan) {
+              const away = availabilityOf(installer.id, d);
               return (
-                <div role="cell" key={d} className={`week-cell empty${d === now ? ' today' : ''}`}>
-                  <span className="muted">–</span>
+                <div role="cell" key={d} className={`week-cell empty${away === 'free' ? '' : ' unavailable'}${d === now ? ' today' : ''}`}>
+                  <span className="muted small-text">{t(AVAILABILITY_TEXT[away])}</span>
                 </div>
               );
             }
@@ -403,6 +481,26 @@ function WeekGrid({
           })}
         </div>
       ))}
+    </div>
+  );
+}
+
+const AVAILABILITY_TEXT: Record<Availability, MessageKey> = { free: 'plan.nothingPlanned', absent: 'plan.absent', off: 'plan.notWorking' };
+
+/** The column head of an installer without a plan that day: who, and nothing planned, absent or not working. */
+function EmptyColumnHeader({ row, availability }: { row: InstallerRow; availability: Availability }) {
+  const { t } = useI18n();
+  return (
+    <div className="day-head empty">
+      <div className="day-head-top">
+        <div className="avatar" aria-hidden="true">
+          {row.name.charAt(0)}
+        </div>
+        <div className="day-head-name">
+          <strong>{row.name}</strong>{' '}
+          {availability === 'free' ? <div className="muted small-text">{t(AVAILABILITY_TEXT[availability])}</div> : <Chip tone="off">{t(AVAILABILITY_TEXT[availability])}</Chip>}
+        </div>
+      </div>
     </div>
   );
 }
@@ -485,13 +583,28 @@ function ColumnHeader({
 }
 
 /** Ask for a period and let the server plan it in drafts (POST /planning/runs). */
-function RunDialog({ open, day, onClose, onDone }: { open: boolean; day: string; onClose: () => void; onDone: (result: PlanningRunResult, from: string) => void }) {
+function RunDialog({
+  open,
+  day,
+  installerIds,
+  label,
+  onClose,
+  onDone,
+}: {
+  open: boolean;
+  day: string;
+  /** Only these installers; all of them when left out. */
+  installerIds?: string[];
+  label: string;
+  onClose: () => void;
+  onDone: (result: PlanningRunResult, from: string) => void;
+}) {
   const { t } = useI18n();
   const initialFrom = isWeekend(day) ? nextWorkday(day) : day;
   const [from, setFrom] = useState(initialFrom);
   const [to, setTo] = useState(() => addDays(mondayOf(initialFrom), 4));
   const run = useMutation({
-    mutationFn: () => api.post<PlanningRunResult>('/planning/runs', { from, to }),
+    mutationFn: () => api.post<PlanningRunResult>('/planning/runs', installerIds ? { from, to, installerIds } : { from, to }),
     onSuccess: (r) => onDone(r, from),
   });
   const submit = (e: FormEvent) => {
@@ -499,7 +612,7 @@ function RunDialog({ open, day, onClose, onDone }: { open: boolean; day: string;
     run.mutate();
   };
   return (
-    <Dialog title={t('plan.run')} open={open} onClose={onClose}>
+    <Dialog title={label} open={open} onClose={onClose}>
       <form className="stack" onSubmit={submit}>
         <p className="muted">{t('plan.runIntro')}</p>
         <div className="row">
@@ -513,8 +626,8 @@ function RunDialog({ open, day, onClose, onDone }: { open: boolean; day: string;
         <ErrorMessage error={run.error} />
         <div className="actions">
           <Button onClick={onClose}>{t('common.cancel')}</Button>
-          <Button type="submit" variant="primary" busy={run.isPending}>
-            {run.isPending ? t('plan.running') : t('plan.run')}
+          <Button type="submit" variant="primary" busy={run.isPending} disabled={installerIds?.length === 0}>
+            {run.isPending ? t('plan.running') : label}
           </Button>
         </div>
       </form>
