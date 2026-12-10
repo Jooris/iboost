@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { and, asc, eq, gte, inArray, lte, ne, sql } from 'drizzle-orm';
 import type { Actor } from '../auth/actor.js';
 import { toLatLng } from '../common/geo.js';
@@ -23,6 +24,7 @@ import {
 import { JobStatusService } from '../jobs/job-status.service.js';
 import { defaultJobStatusId } from '../jobs/phase-defaults.js';
 import { WorkflowError } from '../workflow/workflow-error.js';
+import { DayPlanPublished } from './day-plan-changed.event.js';
 import type { ListDayPlans } from './planning.schemas.js';
 import { netChanges } from './unseen-changes.js';
 
@@ -35,6 +37,7 @@ export class DayPlansService {
   constructor(
     @InjectDrizzle() private readonly db: Database,
     private readonly jobStatus: JobStatusService,
+    private readonly events: EventEmitter2,
   ) {}
 
   list(actor: Actor, query: ListDayPlans) {
@@ -66,7 +69,7 @@ export class DayPlansService {
 
   /** Sends the plan to the installer. Jobs that were cancelled or changed meanwhile are left out. */
   async publish(actor: Actor, id: string) {
-    await this.db.transaction(async (tx) => {
+    const plan = await this.db.transaction(async (tx) => {
       const plan = await this.lock(tx, id, 'DRAFT', 'Only a draft can be published');
       const planned = await defaultJobStatusId(tx, 'PLANNED');
       for (const job of await this.jobsOf(tx, id)) {
@@ -78,7 +81,9 @@ export class DayPlansService {
         await tx.update(jobs).set({ assignedInstallerId: plan.installerId, plannedDate: plan.date }).where(eq(jobs.id, job.id));
       }
       await tx.update(dayPlans).set({ status: 'PUBLISHED' }).where(eq(dayPlans.id, id));
+      return plan;
     });
+    this.events.emit(DayPlanPublished.event, new DayPlanPublished(id, plan.installerId, plan.date, actor.id));
     return this.get(actor, id);
   }
 

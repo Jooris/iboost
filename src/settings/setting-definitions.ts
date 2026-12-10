@@ -38,6 +38,11 @@ export const SETTING_DEFINITIONS = {
   planningLateDayCostMinutes: { schema: z.int().min(0), initial: 240 },
   /** What leaving a job out of the plan costs, in minutes of driving (on top of lateness). */
   planningUnplannedCostMinutes: { schema: z.int().min(0), initial: 60 },
+  /**
+   * How long after the last change to an installer's plans their push notification waits, so a
+   * planner moving several stops in a row gives one notification. Today and tomorrow go at once.
+   */
+  pushBundleSeconds: { schema: z.int().min(0).max(3600), initial: 120 },
 } as const;
 
 export type SettingKey = keyof typeof SETTING_DEFINITIONS;

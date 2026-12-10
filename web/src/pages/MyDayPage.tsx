@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { api } from '../api/client';
 import { useConfig } from '../api/config';
 import type { DayPlan, DayPlanChangeNotice, PlanStop } from '../api/types';
 import { loadLine } from '../components/plan';
 import { changeLine, hasUnseenChanges, KEEP_FRESH, useUnseenPlans } from '../components/plan-changes';
+import { PushCard } from '../components/PushCard';
 import { Button, Empty, ErrorMessage, Loading, StatusBadge } from '../components/ui';
 import { addDays, today } from '../dates';
 import { formatAddress } from '../format';
@@ -20,7 +20,11 @@ const MIN_DRIVE_MINUTES = 3;
  */
 export function MyDayPage() {
   const { t, date } = useI18n();
-  const [day, setDay] = useState(today);
+  // The day is in the address (?date=), so a push notification can open the day it is about.
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('date');
+  const day = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : today();
+  const setDay = (next: string) => setParams(next === today() ? {} : { date: next }, { replace: true });
   // Fresh when the app comes back into view and every few minutes: the planner may change a published plan.
   const plans = useQuery({ queryKey: ['day-plans', 'mine', day], queryFn: () => api.get<DayPlan[]>('/day-plans', { from: day, to: day }), ...KEEP_FRESH });
   // The API already hides drafts from installers; this keeps a draft off the screen whatever happens.
@@ -57,6 +61,7 @@ export function MyDayPage() {
           ))}
         </p>
       )}
+      <PushCard />
       {plans.isPending ? (
         <Loading />
       ) : !plan ? (

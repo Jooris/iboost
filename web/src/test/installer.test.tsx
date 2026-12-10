@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import type { DayPlan } from '../api/types';
 import { useAuth } from '../auth/auth-context';
-import { today } from '../dates';
+import { addDays, today } from '../dates';
 import { JobPage } from '../pages/JobPage';
 import { MyDayPage } from '../pages/MyDayPage';
 import { SeenState } from '../pages/PlanningPage';
@@ -120,6 +120,21 @@ describe('my day', () => {
     renderApp(<MyDayPage />, { path: '/my-day' });
     await screen.findByRole('link', { name: /Taak openen/ });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('opens the day in the address, as a push notification links to it', async () => {
+    const later = addDays(day, 3);
+    fakeApi({ 'GET /api/auth/me': [200, installer], 'GET /api/config': [200, config], 'GET /api/day-plans': [200, [{ ...plan, date: later }]] });
+    const asked: string[] = [];
+    const answer = globalThis.fetch;
+    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      asked.push(String(input));
+      return answer(input, init);
+    }) as typeof fetch;
+    renderApp(<MyDayPage />, { path: `/my-day?date=${later}` });
+    await screen.findByRole('link', { name: /Taak openen/ });
+    expect(asked).toContain(`/api/day-plans?from=${later}&to=${later}`);
+    expect(screen.queryByText(/Vandaag/)).not.toBeInTheDocument();
   });
 
   it('never shows a draft', async () => {

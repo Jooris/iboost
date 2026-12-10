@@ -63,6 +63,8 @@ export const routeStopType = pgEnum('route_stop_type', ['START', 'JOB', 'WAREHOU
 /** What a change by hand did to a published day plan, for the installer's notification. */
 export const dayPlanChangeKind = pgEnum('day_plan_change_kind', ['STOP_ADDED', 'STOP_REMOVED', 'STOP_RESCHEDULED']);
 export const invoiceStatus = pgEnum('invoice_status', ['DRAFT', 'ISSUED', 'PAID', 'CANCELLED']);
+/** How a device gets notifications: Web Push from the browser; native app tokens (FCM, APNs) later. */
+export const pushSubscriptionKind = pgEnum('push_subscription_kind', ['webpush']);
 
 /** A text in every UI language. */
 export type Labels = { nl: string; fr: string; en: string };
@@ -905,4 +907,33 @@ export const invoiceLines = pgTable(
     lineTotalCents: integer('line_total_cents').notNull(),
   },
   (t) => [index('invoice_lines_invoice_idx').on(t.invoiceId)],
+);
+
+// ---------------------------------------------------------------- notifications
+
+/**
+ * Devices that receive push notifications for a user: one row per browser (or, later, app
+ * install). Web Push needs the endpoint and its two keys; a native app token would go in
+ * `endpoint` with another `kind`. Removed when the push service says the endpoint is gone.
+ */
+export const pushSubscriptions = pgTable(
+  'push_subscriptions',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: pushSubscriptionKind().notNull().default('webpush'),
+    endpoint: text().notNull().unique(),
+    p256dh: text(),
+    auth: text(),
+    userAgent: text('user_agent'),
+    createdAt: createdAt(),
+    /** Last time a notification was delivered to it. */
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('push_subscriptions_user_idx').on(t.userId),
+    check('push_subscriptions_webpush_keys', sql`${t.kind} <> 'webpush' or (${t.p256dh} is not null and ${t.auth} is not null)`),
+  ],
 );
