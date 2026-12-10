@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { DayPlan, JobDetail } from '../api/types';
 import { lateJobs, overrun, stones } from '../components/plan';
 import { addDays, isoWeek, mondayOf, today } from '../dates';
@@ -8,6 +8,9 @@ import { PlanningPage } from '../pages/PlanningPage';
 import { PlanStops } from '../components/PlanStops';
 import { messages } from '../i18n/messages';
 import { fakeApi, renderApp } from './render';
+
+// Leaflet does not draw in jsdom; the route minimaps are tested in route-minimap.test.tsx.
+vi.mock('../components/MapView', () => ({ MapView: () => <div data-testid="map" /> }));
 
 const plan: DayPlan = {
   id: 'p1',

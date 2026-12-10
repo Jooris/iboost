@@ -9,6 +9,7 @@ import { availability, useHiddenInstallers, type Availability, type InstallerRow
 import { WarningDialog } from '../components/PlanEdits';
 import { usePlanEdits, useWarningLines } from '../components/plan-edits';
 import { PlanStops } from '../components/PlanStops';
+import { RouteMinimap } from '../components/RouteMinimap';
 import { StopPanel } from '../components/StopPanel';
 import { firstOpenPosition, jobsOf, jobStops, lateJobs, minuteOfDay, overrun, stones, stopLocked, timeWindow } from '../components/plan';
 import { Button, Card, Chip, Dialog, Empty, ErrorMessage, Field, Loading, Tile } from '../components/ui';
@@ -793,6 +794,7 @@ function ColumnHeader({
           </div>
         )}
       </div>
+      <RouteMinimap plan={plan} />
       <div className="day-head-actions">
         {plan.status === 'DRAFT' && (
           <>

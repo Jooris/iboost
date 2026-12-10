@@ -13,6 +13,8 @@ interface Props {
   onPick?: (point: LatLng) => void;
   /** Called with the id of a marker that is clicked. */
   onMarkerClick?: (id: string) => void;
+  /** False for a fixed preview: no panning, zooming or zoom buttons. */
+  interactive?: boolean;
   className?: string;
 }
 
@@ -29,7 +31,7 @@ const icon = (kind: MapMarker['kind'], text?: string, selected?: boolean) => {
 };
 
 /** OpenStreetMap with markers, an optional route and an optional point picker. */
-export function MapView({ markers = [], route, onPick, onMarkerClick, className }: Props) {
+export function MapView({ markers = [], route, onPick, onMarkerClick, interactive = true, className }: Props) {
   const element = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
@@ -42,7 +44,8 @@ export function MapView({ markers = [], route, onPick, onMarkerClick, className 
 
   useEffect(() => {
     if (!element.current) return;
-    const m = L.map(element.current, { center: BELGIUM, zoom: 8 });
+    const fixed = interactive ? {} : { dragging: false, touchZoom: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, zoomControl: false };
+    const m = L.map(element.current, { center: BELGIUM, zoom: 8, ...fixed });
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
@@ -54,6 +57,8 @@ export function MapView({ markers = [], route, onPick, onMarkerClick, className 
       m.remove();
       map.current = null;
     };
+    // Read once: a map is made interactive or fixed when it is created.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const key = JSON.stringify([markers, route]);
