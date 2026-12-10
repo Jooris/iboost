@@ -781,6 +781,7 @@ function ColumnHeader({
             {plan.licensePlate} · {t('plan.jobCount', { n: jobs.length })}
             {first && last && ` · ${time(first.plannedDeparture)} – ${time(last.plannedArrival)}`} · {Math.round((plan.totalDistanceMeters ?? 0) / 1000)} km
           </div>
+          <SeenState plan={plan} />
         </div>
         {stoneCount && (
           <div className="stones" title={t('plan.stonesHint')}>
@@ -819,6 +820,31 @@ function ColumnHeader({
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+/**
+ * After a change to a published plan: has the installer seen it yet? Nothing for a plan that
+ * was never changed after publishing.
+ */
+export function SeenState({ plan }: { plan: DayPlan }) {
+  const { t, time, date } = useI18n();
+  if (plan.status === 'DRAFT' || !plan.changedAt) return null;
+  if ((plan.unseenChanges?.length ?? 0) > 0 || !plan.installerSeenAt) {
+    return (
+      <div className="seen-state" title={t('plan.notSeenHint')}>
+        <Chip tone="wait">{t('plan.notSeen')}</Chip>
+      </div>
+    );
+  }
+  const seenAt = plan.installerSeenAt;
+  const seen = new Date(seenAt);
+  const sameDay = `${seen.getFullYear()}-${String(seen.getMonth() + 1).padStart(2, '0')}-${String(seen.getDate()).padStart(2, '0')}` === today();
+  const when = sameDay ? time(seenAt) : `${date(seenAt, { day: 'numeric', month: 'short' })} ${time(seenAt)}`;
+  return (
+    <div className="seen-state">
+      <Chip tone="on">{t('plan.seenBy', { name: plan.installerName.split(' ')[0], time: when })}</Chip>
     </div>
   );
 }

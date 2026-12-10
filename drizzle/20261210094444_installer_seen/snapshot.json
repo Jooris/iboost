@@ -1,0 +1,98 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "b3855c7c-3def-4719-aeb8-cef85b91c456",
+  "prevIds": [
+    "19fb46fa-a396-4edb-9bc0-6fa90cf0b65f"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "day_plans",
+        "installer_seen_at"
+      ],
+      "writes": [
+        "s|col|public.day_plans.installer_seen_at",
+        "n|col|public.day_plans.installer_seen_at",
+        "e|col|public.day_plans.installer_seen_at"
+      ],
+      "reads": [
+        "n|tbl|public.day_plans",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "day_plan_changes",
+        "day_plan_changes_plan_idx"
+      ],
+      "writes": [
+        "s|idx|public.day_plan_changes_plan_idx",
+        "n|idx|public.day_plan_changes_plan_idx",
+        "e|idx|public.day_plan_changes_plan_idx",
+        "n|rel|public.day_plan_changes_plan_idx"
+      ],
+      "reads": [
+        "n|tbl|public.day_plan_changes",
+        "n|sch|public",
+        "n|col|public.day_plan_changes.day_plan_id",
+        "n|col|public.day_plan_changes.created_at"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "day_plans",
+        "name": "installer_seen_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "day_plan_changes",
+        "name": "day_plan_changes_plan_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "day_plan_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

@@ -75,6 +75,14 @@ export class PlanningController {
     return this.dayPlans.get(actor, id);
   }
 
+  /** The installer saw the changes to their published plan; they are no longer flagged. */
+  @Post('day-plans/:id/seen')
+  @Can(PlanningPolicy, 'confirmSeen')
+  @HttpCode(200)
+  seen(@CurrentUser() actor: Actor, @Param('id', { schema: uuidSchema }) id: string) {
+    return this.dayPlans.markSeen(actor, id);
+  }
+
   @Post('day-plans/:id/publish')
   @Can(PlanningPolicy, 'plan')
   @HttpCode(200)

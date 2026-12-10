@@ -599,6 +599,7 @@ erDiagram
         integer total_distance_meters "optional"
         jsonb warnings
         timestamptz changed_at "optional"
+        timestamptz installer_seen_at "optional"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -646,7 +647,7 @@ erDiagram
 
 | Table | What it holds |
 | --- | --- |
-| `day_plans` | One installer, one van, one day: status draft → published → under way → done. `warnings`: the problems the planner accepted at the last change by hand (codes in [domain.md](domain.md#changing-plans-by-hand)); `changed_at`: last change by hand while published. |
+| `day_plans` | One installer, one van, one day: status draft → published → under way → done. `warnings`: the problems the planner accepted at the last change by hand (codes in [domain.md](domain.md#changing-plans-by-hand)); `changed_at`: last change by hand while published; `installer_seen_at`: when the installer last confirmed seeing the plan (changes after it are flagged in the app). |
 | `day_plan_changes` | What a change by hand did to a published plan, per stop: added, removed, or rescheduled (other time or order), with arrival and place before and after. Installer and date are kept when the plan itself is removed. For the installer's notification. |
 | `route_stops` | The stops in order: start, project, warehouse, end, with planned times and driving from the stop before. |
 | `route_stop_jobs` | The jobs done at a project stop, in order. |

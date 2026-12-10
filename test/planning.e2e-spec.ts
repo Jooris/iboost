@@ -408,4 +408,46 @@ describe('Changing plans by hand (e2e)', () => {
     await move({ routeStopId: other.id, toInstallerId: annId, toDate: monday, position: 0, force: true }).expect(409);
     await move({ routeStopId: other.id, toInstallerId: annId, toDate: monday, position: 2, force: true }).expect(200);
   });
+
+  describe('what the installer has seen', () => {
+    type Unseen = { kind: string; routeStopId: string; jobIds: string[]; project: { street: string; houseNumber: string } | null; plannedArrival: string | null };
+    type SeenPlan = EditPlan & { installerSeenAt: string | null; unseenChanges: Unseen[] };
+    const mine = async (cookie: string) =>
+      ((await t.http().get(`/api/day-plans?from=${monday}&to=${monday}`).set('Cookie', cookie).expect(200)).body as SeenPlan[])[0];
+
+    it('flags a change to a published plan until the installer has seen it', async () => {
+      // Ann's Monday was changed above and she hasn't looked yet.
+      const before = await mine(ann);
+      expect(before.installerSeenAt).toBeNull();
+      expect(before.unseenChanges.length).toBeGreaterThan(0);
+
+      const seen = await t.http().post(`/api/day-plans/${before.id}/seen`).set('Cookie', ann).expect(200);
+      expect((seen.body as SeenPlan).unseenChanges).toEqual([]);
+      expect((seen.body as SeenPlan).installerSeenAt).not.toBeNull();
+      expect((await mine(ann)).unseenChanges).toEqual([]);
+
+      // The planner takes a stop out: Ann's plan is unseen again, with what changed.
+      const gone = stopOf(before, job.long);
+      await t.http().delete(`/api/planning/stops/${gone.id}?force=true`).set('Cookie', planner).expect(200);
+      const after = await mine(ann);
+      expect(after.unseenChanges).toEqual([
+        expect.objectContaining({ kind: 'STOP_REMOVED', routeStopId: gone.id, jobIds: [job.long], plannedArrival: null, project: expect.objectContaining({ street: 'Kerkstraat', houseNumber: '51.01' }) }),
+      ]);
+      // The planner sees it too: changed after Ann last looked.
+      const planners = await mine(planner);
+      expect(planners.unseenChanges).toHaveLength(1);
+      expect(Date.parse(planners.changedAt!)).toBeGreaterThan(Date.parse(planners.installerSeenAt!));
+
+      await t.http().post(`/api/day-plans/${after.id}/seen`).set('Cookie', ann).expect(200);
+      expect((await mine(ann)).unseenChanges).toEqual([]);
+    });
+
+    it('lets only the plan’s own installer confirm it', async () => {
+      const plan = await mine(planner);
+      const bob = await t.signIn('bob@immoboost.be', pw);
+      await t.http().post(`/api/day-plans/${plan.id}/seen`).set('Cookie', bob).expect(404);
+      for (const cookie of [planner, agent, immoAdmin]) await t.http().post(`/api/day-plans/${plan.id}/seen`).set('Cookie', cookie).expect(403);
+      expect((await mine(planner)).installerSeenAt).toBe(plan.installerSeenAt);
+    });
+  });
 });

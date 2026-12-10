@@ -6,6 +6,7 @@ import { isImmo } from '../auth/roles';
 import { adminSectionsFor, useTestDataEnabled } from '../pages/admin/admin-shared';
 import { useI18n } from '../i18n/i18n-context';
 import type { MessageKey } from '../i18n/messages';
+import { useUnseenPlans } from './plan-changes';
 import { ThemeToggle } from './ThemeToggle';
 
 type MenuItem = { to: string; key: MessageKey; icon: string };
@@ -50,12 +51,15 @@ export function Layout() {
 
   const testData = useTestDataEnabled(user.role);
   const admin = adminSectionsFor(user.role, { testData });
+  // An installer's published plans the planner changed and they haven't seen: a count by "My day".
+  const unseen = useUnseenPlans(user.role === 'INSTALLER').length;
 
   return (
     <div className={`shell${open ? ' menu-open' : ''}`}>
       <header className="mobile-bar">
         <button type="button" className="icon-button menu-button" aria-expanded={open} aria-controls="sidebar" aria-label={t('nav.menu')} onClick={() => setOpen((o) => !o)}>
           <span aria-hidden="true">☰</span>
+          {unseen > 0 && <span className="nav-dot" aria-hidden="true" />}
         </button>
         <NavLink to="/" className="brand">
           <img src="/favicon.svg" alt="" width={26} height={26} />
@@ -106,6 +110,12 @@ export function Layout() {
                 {item.icon}
               </span>
               {t(item.key)}
+              {item.to === '/my-day' && unseen > 0 && (
+                <span className="nav-count" title={t('nav.unseen', { n: unseen })}>
+                  <span aria-hidden="true">{unseen}</span>
+                  <span className="visually-hidden">{t('nav.unseen', { n: unseen })}</span>
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>

@@ -755,6 +755,8 @@ export const dayPlans = pgTable(
     warnings: jsonb().$type<DayPlanWarning[]>().notNull().default([]),
     /** Last change by hand while the plan was published (see day_plan_changes). */
     changedAt: timestamp('changed_at', { withTimezone: true }),
+    /** When the installer last confirmed they saw the plan; changes after this are still to see. */
+    installerSeenAt: timestamp('installer_seen_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -788,7 +790,7 @@ export const dayPlanChanges = pgTable(
     changedById: uuid('changed_by_id').references(() => users.id),
     createdAt: createdAt(),
   },
-  (t) => [index('day_plan_changes_installer_idx').on(t.installerId, t.date)],
+  (t) => [index('day_plan_changes_installer_idx').on(t.installerId, t.date), index('day_plan_changes_plan_idx').on(t.dayPlanId, t.createdAt)],
 );
 
 export const routeStops = pgTable(

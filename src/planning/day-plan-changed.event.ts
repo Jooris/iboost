@@ -12,7 +12,9 @@ export interface DayPlanChange {
 
 /**
  * Emitted (after the transaction commits) when the planner changed a published day plan by
- * hand. The installer's notification hooks in here with `@OnEvent(DayPlanChanged.event)`.
+ * hand. This is the one place "the plan changed" comes from: PlanEditsService records the
+ * changes (day_plan_changes, which the in-app notice reads against day_plans.installer_seen_at)
+ * and emits this. A push notification hooks in here with `@OnEvent(DayPlanChanged.event)`.
  */
 export class DayPlanChanged {
   static readonly event = 'day-plan.changed';
