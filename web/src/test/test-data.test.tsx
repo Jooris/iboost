@@ -1,6 +1,8 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
+import { useAuth } from '../auth/auth-context';
 import { adminSectionsFor } from '../pages/admin/admin-shared';
 import { TestDataAdmin } from '../pages/admin/TestDataAdmin';
 import { fakeApi, renderApp } from './render';
@@ -17,7 +19,7 @@ describe('test data (temporary)', () => {
 
   it('says so when switched off', async () => {
     fakeApi({ 'GET /api/auth/me': [200, admin], 'GET /api/test-data': [200, { enabled: false }], 'GET /api/immo-companies': [200, [company]] });
-    renderApp(<TestDataAdmin />, { path: '/admin/test-data' });
+    renderApp(<SignedIn><TestDataAdmin /></SignedIn>, { path: '/admin/test-data' });
     expect(await screen.findByText('Testdata staat uit (TEST_DATA_ENABLED).')).toBeInTheDocument();
   });
 
@@ -28,7 +30,7 @@ describe('test data (temporary)', () => {
       'GET /api/immo-companies': [200, [company]],
       'POST /api/test-data/projects': [201, { projects: 5, advertisements: 9, projectIds: [] }],
     });
-    renderApp(<TestDataAdmin />, { path: '/admin/test-data' });
+    renderApp(<SignedIn><TestDataAdmin /></SignedIn>, { path: '/admin/test-data' });
     const count = await screen.findByLabelText('Aantal projecten');
     await userEvent.clear(count);
     await userEvent.type(count, '5');
@@ -38,3 +40,8 @@ describe('test data (temporary)', () => {
     expect(calls.find((c) => c.path === '/api/test-data/projects')?.body).toEqual({ projects: 5, immoCompanyId: 'c1' });
   });
 });
+
+/** As RequireAuth in the app: the page only renders once the signed-in user is known. */
+function SignedIn({ children }: { children: ReactNode }) {
+  return useAuth().user ? children : null;
+}
