@@ -441,6 +441,7 @@ const SETTINGS: { key: string; editor: SettingEditor; unit?: MessageKey }[] = [
   { key: 'planningTimeLimitSeconds', editor: 'int', unit: 'unit.seconds' },
   { key: 'planningLateDayCostMinutes', editor: 'int', unit: 'unit.minutes' },
   { key: 'planningUnplannedCostMinutes', editor: 'int', unit: 'unit.minutes' },
+  { key: 'pushBundleSeconds', editor: 'int', unit: 'unit.seconds' },
   { key: 'vatPercent', editor: 'number', unit: 'unit.percent' },
   { key: 'invoicePeriod', editor: 'period' },
   { key: 'invoiceDueDays', editor: 'int', unit: 'unit.days' },

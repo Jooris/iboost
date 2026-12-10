@@ -2,7 +2,7 @@
 
 PostgreSQL 17 with PostGIS. The schema is defined in [`src/db/schema.ts`](../src/db/schema.ts) (Drizzle) and created by the migrations in [`drizzle/`](../drizzle); what the entities mean is in [domain.md](domain.md). The diagrams on this page were generated from a migrated database.
 
-43 tables, 80 foreign keys.
+44 tables, 81 foreign keys.
 
 ## Conventions
 
@@ -69,6 +69,7 @@ erDiagram
     users ||--o{ work_schedules : installer_id
     users ||--o{ auth_email_tokens : user_id
     users ||--o{ auth_sessions : user_id
+    users ||--o{ push_subscriptions : user_id
     immo_companies {
         uuid id PK
         text name
@@ -120,6 +121,17 @@ erDiagram
         timestamptz created_at
         timestamptz expires_at
     }
+    push_subscriptions {
+        uuid id PK
+        uuid user_id FK
+        push_subscription_kind kind
+        text endpoint UK
+        text p256dh "optional"
+        text auth "optional"
+        text user_agent "optional"
+        timestamptz created_at
+        timestamptz last_used_at "optional"
+    }
     work_schedules {
         uuid id PK
         uuid installer_id FK
@@ -142,6 +154,7 @@ erDiagram
 | `users` | Everyone who signs in. `role` decides what they may do; immo users belong to one company. |
 | `auth_sessions` | Signed-in sessions (cookie). |
 | `auth_email_tokens` | One-time links sent by e-mail: invitation and password reset. Only a hash of the token is stored. |
+| `push_subscriptions` | De toestellen die pushmeldingen van een gebruiker krijgen: per browser het Web Push-endpoint met zijn sleutels (`kind` `webpush`; later ook tokens van een echte app). Verwijderd als de pushdienst zegt dat het endpoint weg is. |
 | `work_schedules` | An installer's weekly working hours, one row per period. None: the default hours from `settings`. |
 | `absences` | Days an installer is not available (holiday, sickness, training). |
 

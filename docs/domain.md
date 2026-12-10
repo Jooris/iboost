@@ -318,7 +318,18 @@ they go back to the default `REQUESTED` status, without installer or date.
 `changed_at`, and in `day_plan_changes` a row per stop added, removed, or moved in time or
 order. After the change is saved, a `DayPlanChanged` event (`day-plan.changed`) goes out per
 published plan, with the installer, the date and the changes. That event is the one place "the
-plan changed" comes from: a push notification later hooks in there.
+plan changed" comes from. Publishing a plan sends `DayPlanPublished` (`day-plan.published`).
+
+**De plaatser krijgt een pushmelding** op zijn gsm bij allebei (`src/notifications`), op elk
+toestel waarop hij meldingen aanzette (`push_subscriptions`, Web Push met VAPID). De melding
+wacht tot de plannen van die plaatser `pushBundleSeconds` lang (standaard 120) niet meer
+veranderen, zodat een planner die vijf stops verschuift één melding geeft; een wijziging voor
+vandaag of morgen vertrekt meteen. Eén melding per dag, in de taal van de plaatser: "Planning
+gewijzigd" + "Maandag 14/12: 1 stop erbij, 1 eraf" (de wijzigingen samengevoegd zoals
+hieronder), of "Nieuwe planning" + "Je planning voor maandag 14/12 staat klaar". De `tag` is per
+dag, zodat een nieuwere melding de oude op de gsm vervangt; een tik erop opent "Mijn dag" op die
+datum. Een toestel waarvan de pushdienst zegt dat het weg is (404, 410), wordt verwijderd. Het
+versturen gebeurt na de transactie en los ervan: een fout laat de planning nooit mislukken.
 
 **The installer sees it in the app** until they confirm it. `GET /day-plans` gives each plan
 `installerSeenAt` and `unseenChanges`: the changes made after the installer last confirmed

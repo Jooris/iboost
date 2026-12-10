@@ -487,6 +487,10 @@ input.narrow { width: 7rem; }
 .day-nav .btn { min-width: 56px; font-size: 1.5rem; }
 .day-nav h1 { margin: 0; font-size: 1.2rem; text-transform: capitalize; }
 .my-day-summary { margin: 0; text-align: center; }
+.push-card > p { margin: 0 0 0.75rem; }
+.push-card > p:last-child { margin-bottom: 0; }
+.push-card > .btn { width: 100%; }
+.push-on { text-align: center; }
 .day-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
 .day-mark { color: var(--muted); font-weight: 600; font-size: 0.9rem; padding: 0 0.25rem; }
 .day-mark span { color: var(--accent-text); font-variant-numeric: tabular-nums; }

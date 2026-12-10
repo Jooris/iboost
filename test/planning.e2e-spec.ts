@@ -2,7 +2,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as s from '../src/db/schema.js';
-import { DayPlanChanged } from '../src/planning/day-plan-changed.event.js';
+import { DayPlanChanged, DayPlanPublished } from '../src/planning/day-plan-changed.event.js';
 import { addDays, isoWeekday, secondsOfDay, zonedInstant } from '../src/planning/zoned-time.js';
 import { createTestApp, type TestApp } from './support/test-app.js';
 
@@ -143,8 +143,12 @@ describe('Planning (e2e)', () => {
 
   it('publishes a plan to the installer, and takes it back', async () => {
     const [plan] = (await t.http().get(`/api/day-plans?from=${monday}&to=${friday}`).set('Cookie', planner)).body as Plan[];
+    const publishedEvents: DayPlanPublished[] = [];
+    t.app.get(EventEmitter2).on(DayPlanPublished.event, (e: DayPlanPublished) => publishedEvents.push(e));
     const published = await t.http().post(`/api/day-plans/${plan.id}/publish`).set('Cookie', planner).expect(200);
     expect(published.body.status).toBe('PUBLISHED');
+    // The installer's push notification hangs on this.
+    expect(publishedEvents).toEqual([expect.objectContaining({ dayPlanId: plan.id, installerId, date: plan.date })]);
     expect(published.body.stops[2].jobs[0].statusCode).toBe('PLANNED');
     const [job] = await t.db.select().from(s.jobs).where(eq(s.jobs.id, jobId));
     expect(job).toMatchObject({ assignedInstallerId: installerId, plannedDate: plan.date });

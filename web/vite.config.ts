@@ -33,6 +33,8 @@ export default defineConfig({
         // The app shell works offline; API calls always go to the network.
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [],
+        // Shows push notifications and opens the app when one is tapped (public/push-sw.js).
+        importScripts: ['push-sw.js'],
       },
     }),
   ],

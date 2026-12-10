@@ -19,6 +19,7 @@ import { HealthController } from './health/health.controller.js';
 import { mailModule } from './mail.config.js';
 import { storageModule } from './storage.config.js';
 import { JobsModule } from './jobs/jobs.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 import { PhotosModule } from './photos/photos.module.js';
 import { PlanningModule } from './planning/planning.module.js';
 import { ProjectsModule } from './projects/projects.module.js';
@@ -32,7 +33,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     ScheduleModule.forRoot(),
-    // In-process events, e.g. DayPlanChanged for the installer's notification.
+    // In-process events, e.g. DayPlanChanged for the installer's push notification.
     EventEmitterModule.forRoot(),
     // Generous default per IP; sign-in and password routes are stricter (@Throttle).
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 600 }]),
@@ -67,6 +68,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     CatalogModule,
     StockModule,
     PlanningModule,
+    NotificationsModule,
     PhotosModule,
     // TEMPORARY: test data generator, only active with TEST_DATA_ENABLED=true.
     TestDataModule,
