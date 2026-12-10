@@ -567,6 +567,10 @@ tr.inactive td .btn-link { color: var(--muted); }
 td.plus { color: var(--success); }
 td.minus { color: var(--danger); }
 .map-small { height: 220px; }
+/* An installer's route in the planning column header: a fixed preview, a click shows it large. */
+.route-minimap { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: var(--radius); }
+.route-minimap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.map-mini { height: 140px; pointer-events: none; }
 
 /* ------------------------------------------------------------ administration */
 /* Lists, forms and dialogs of the administration sections (the sections themselves are in the sidebar). */
