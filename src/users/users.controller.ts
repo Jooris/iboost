@@ -7,9 +7,11 @@ import { UsersPolicy } from './users.policy.js';
 import {
   createUserSchema,
   listUsersSchema,
+  ownProfileSchema,
   updateUserSchema,
   type CreateUser,
   type ListUsers,
+  type OwnProfile,
   type UpdateUser,
 } from './users.schemas.js';
 import { UsersService } from './users.service.js';
@@ -22,6 +24,13 @@ export class UsersController {
   @Can(UsersPolicy, 'read')
   list(@CurrentUser() actor: Actor, @Query({ schema: listUsersSchema }) query: ListUsers) {
     return this.users.list(actor, query);
+  }
+
+  /** Everyone keeps their own phone number (and language) up to date. */
+  @Patch('me')
+  @Can.Anyone()
+  updateSelf(@CurrentUser() actor: Actor, @Body({ schema: ownProfileSchema }) body: OwnProfile) {
+    return this.users.updateSelf(actor, body);
   }
 
   @Get(':id')

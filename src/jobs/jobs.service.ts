@@ -3,6 +3,7 @@ import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, arrayContains, asc, eq, inArray, lte, sql, type SQL } from 'drizzle-orm';
 import { isImmoUser, type Actor } from '../auth/actor.js';
 import { withLatLng } from '../common/geo.js';
+import { contactsFor } from '../contacts/contacts.js';
 import type { Database } from '../db/database.js';
 import {
   advertisements,
@@ -16,6 +17,7 @@ import {
   jobTypes,
   projects,
   urgencies,
+  users,
 } from '../db/schema.js';
 import { seesPrices } from '../pricing/pricing.policy.js';
 import { PricingService } from '../pricing/pricing.service.js';
@@ -39,6 +41,7 @@ const jobColumns = {
   description: jobs.description,
   assignedInstallerId: jobs.assignedInstallerId,
   plannedDate: jobs.plannedDate,
+  returnedFromDate: jobs.returnedFromDate,
   advertisementTypeId: advertisements.typeId,
   immoCompanyId: projects.immoCompanyId,
   address: {
@@ -54,6 +57,9 @@ const jobColumns = {
 };
 
 const present = withLatLng;
+
+/** "First Last" of the joined user, or null. */
+const personName = sql<string | null>`nullif(trim(concat(${users.firstName}, ' ', ${users.lastName})), '')`;
 
 /** Reading jobs: the planner's list, a job's details, and what its next status can be. */
 @Injectable()
@@ -113,18 +119,34 @@ export class JobsService {
           takenAt: jobPhotos.takenAt,
           location: jobPhotos.location,
           uploadedById: jobPhotos.uploadedById,
+          uploadedByName: personName,
           createdAt: jobPhotos.createdAt,
         })
         .from(jobPhotos)
+        .leftJoin(users, eq(users.id, jobPhotos.uploadedById))
         .where(eq(jobPhotos.jobId, id))
         .orderBy(asc(jobPhotos.createdAt)),
       this.db
-        .select()
+        .select({
+          id: jobStatusHistory.id,
+          jobId: jobStatusHistory.jobId,
+          fromStatusId: jobStatusHistory.fromStatusId,
+          toStatusId: jobStatusHistory.toStatusId,
+          changedById: jobStatusHistory.changedById,
+          /** Who made the step; null when the engine did (automatic, or a consequence of another change). */
+          changedByName: personName,
+          changedByRole: users.role,
+          automatic: jobStatusHistory.automatic,
+          comment: jobStatusHistory.comment,
+          createdAt: jobStatusHistory.createdAt,
+        })
         .from(jobStatusHistory)
+        .leftJoin(users, eq(users.id, jobStatusHistory.changedById))
         .where(eq(jobStatusHistory.jobId, id))
         .orderBy(asc(jobStatusHistory.createdAt)),
       seesPrices(actor) ? this.pricing.priceJob(id) : null,
     ]);
+    const contacts = await contactsFor(this.db, actor, { projectId: job.projectId, jobIds: [id], focus: 'job' });
     return {
       ...present(job),
       items: lines,
@@ -132,6 +154,8 @@ export class JobsService {
       history,
       /** What the job costs the immo company excl. VAT; null for installers. */
       price,
+      /** Who this user can call about the job (see contactsFor). */
+      contacts,
     };
   }
 

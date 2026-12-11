@@ -4,9 +4,10 @@ import { Button, Card, ErrorMessage } from './ui';
 
 /**
  * Push notifications on this device: a card to turn them on, an explanation when the device
- * can't (yet), or a small line when they are on. Nothing when the server has no push.
+ * can't (yet), or a small line when they are on. Nothing when the server has no push. For the
+ * planner it says they hear when an installer closes their day.
  */
-export function PushCard() {
+export function PushCard({ planner = false }: { planner?: boolean }) {
   const { t } = useI18n();
   const push = usePush();
 
@@ -26,7 +27,7 @@ export function PushCard() {
     case 'off':
       return (
         <Card title={`🔔 ${t('push.title')}`} className="push-card">
-          <p className="small">{t('push.intro')}</p>
+          <p className="small">{t(planner ? 'push.introPlanner' : 'push.intro')}</p>
           <ErrorMessage error={push.error} />
           <Button variant="primary" className="big" busy={push.busy} onClick={push.enable}>
             {t('push.enable')}
