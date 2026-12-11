@@ -9,9 +9,20 @@ export interface User {
   email: string;
   firstName: string;
   lastName: string;
+  /** Own phone number, for the call buttons of colleagues and customers. */
+  phone?: string | null;
   role: Role;
   locale: Locale;
   immoCompanyId: string | null;
+}
+
+/** Someone this user can call about a job or project. */
+export interface Contact {
+  role: 'REQUESTER' | 'AGENT' | 'INSTALLER' | 'PLANNER';
+  userId: string;
+  name: string;
+  phone: string;
+  jobId: string | null;
 }
 
 /** A row of a configurable list (types, statuses, urgencies, …). */
@@ -104,6 +115,8 @@ export interface ProjectJob {
 export interface ProjectDetail extends Project {
   advertisements: Advertisement[];
   jobs: ProjectJob[];
+  /** Who this user can call about the project. */
+  contacts?: Contact[];
 }
 
 export interface Page<T> {
@@ -126,6 +139,8 @@ export interface Job {
   description: string | null;
   assignedInstallerId: string | null;
   plannedDate: string | null;
+  /** Still open when the installer closed (or left) that day; cleared once planned again. */
+  returnedFromDate?: string | null;
   advertisementTypeId: string;
   address: Address;
   location: LatLng | null;
@@ -133,9 +148,12 @@ export interface Job {
 
 export interface JobDetail extends Job {
   items: { itemId: string; sku: string; name: string; kind: string; direction: 'OUT' | 'IN'; quantity: number }[];
-  photos: { id: string; url: string; contentType: string; takenAt: string | null; createdAt: string; uploadedById: string }[];
-  history: { id: string; fromStatusId: string | null; toStatusId: string; changedById: string | null; automatic: boolean; comment: string | null; createdAt: string }[];
+  photos: { id: string; url: string; contentType: string; takenAt: string | null; createdAt: string; uploadedById: string; uploadedByName?: string | null }[];
+  /** Status changes, oldest first: who made each (null: the app itself), when, and the remark. */
+  history: { id: string; fromStatusId: string | null; toStatusId: string; changedById: string | null; changedByName?: string | null; automatic: boolean; comment: string | null; createdAt: string }[];
   price?: JobPrice | null;
+  /** Who this user can call about the job. */
+  contacts?: Contact[];
 }
 
 export interface NextStatus {
@@ -164,7 +182,9 @@ export interface InstallationMethod {
 export interface PlanStop {
   id: string;
   sequence: number;
-  type: 'START' | 'JOB' | 'WAREHOUSE' | 'END';
+  type: 'START' | 'JOB' | 'WAREHOUSE' | 'END' | 'BREAK';
+  /** For a BREAK stop: the break of the plan it is. */
+  breakId?: string | null;
   plannedArrival: string;
   plannedDeparture: string;
   driveSecondsFromPrevious: number;
@@ -196,7 +216,45 @@ export interface DayPlan {
   installerSeenAt?: string | null;
   /** Changes since then, one per stop; empty when there is nothing new. */
   unseenChanges?: DayPlanChangeNotice[];
+  /** Breaks, each a BREAK stop after the visit it follows (null: at the start). */
+  breaks?: { id: string; afterStopId: string | null; minutes: number }[];
+  /** The installer closed the working day. */
+  closedAt?: string | null;
   stops: PlanStop[];
+}
+
+/** Open work near a day's route (GET /day-plans/:id/suggestions): one project, its open jobs. */
+export interface DaySuggestion {
+  projectId: string;
+  address: Address;
+  location: LatLng;
+  distanceKm: number;
+  deadline: string;
+  urgencyRank: number;
+  estimatedMinutes: number;
+  /** Where it fits best among the day's visits. */
+  position: number;
+  jobs: { id: string; typeId: string; effect: string; deadline: string; estimatedMinutes: number; description: string | null; urgencyId: string; returnedFromDate: string | null }[];
+}
+
+/** What an installer changed in their day or left open, for the planner (GET /planning/changes). */
+export interface PlanningChange {
+  id: string;
+  kind: 'NOT_COMPLETED' | 'TAKEN_FROM_BACKLOG' | 'REMOVED_BY_INSTALLER';
+  installerId: string;
+  installerName: string;
+  date: string;
+  dayPlanId: string | null;
+  projectId: string | null;
+  project: Address | null;
+  jobIds: string[];
+  jobs: { id: string; typeId: string; statusId: string; phase: JobPhase; deadline: string; plannedDate: string | null }[];
+  note: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+  reviewedByName: string | null;
+  /** The day planning to review because of it. */
+  review: { installerId: string; date: string };
 }
 
 /** A stop added to, taken out of, or moved in a published plan since the installer last looked. */
@@ -481,3 +539,20 @@ export interface UninvoicedJob {
   price: JobPrice;
   draftInvoiceId?: string | null;
 }
+
+/** One line of a job's or project's log (GET /jobs/:id/log, /projects/:id/log): an internal comment or a status step. */
+export type LogEntry =
+  | { kind: 'COMMENT'; id: string; jobId: string | null; jobTypeId: string | null; authorId: string; authorName: string | null; body: string; createdAt: string }
+  | {
+      kind: 'STATUS';
+      id: string;
+      jobId: string;
+      jobTypeId: string;
+      fromStatusId: string | null;
+      toStatusId: string;
+      changedById: string | null;
+      changedByName: string | null;
+      automatic: boolean;
+      comment: string | null;
+      createdAt: string;
+    };
