@@ -87,14 +87,6 @@ export function PlanStops({ plan, start, end, scale = 1.3, flow, showNavigation,
           </span>
         );
 
-        if (stop.type === 'BREAK') {
-          return [
-            <li key={stop.id} className="tl-item tl-blk tl-break" style={place(arrival, departure, 18)}>
-              {when} ☕ {t('plan.break')}
-            </li>,
-          ];
-        }
-
         if (stop.type === 'WAREHOUSE') {
           const loads = stop.loads.map((l) => loadLine(t, l));
           return [

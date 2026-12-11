@@ -12,7 +12,6 @@ import {
   jobItems,
   jobs,
   jobStatuses,
-  planningChanges,
   projects,
   routeStopJobs,
   routeStops,
@@ -21,7 +20,6 @@ import {
   users,
   vans,
   warehouses,
-  type DayPlanBreak,
   type DayPlanWarning,
 } from '../db/schema.js';
 import { JobStatusService } from '../jobs/job-status.service.js';
@@ -34,7 +32,7 @@ import { DayPlansService } from './day-plans.service.js';
 import { InstallerScheduleService } from './installer-schedule.service.js';
 import type { PlanningMove } from './planning.schemas.js';
 import { writeRoute } from './route-writer.js';
-import { daysBetween, simulateDay, type DayBreak, type DaySimulation } from './solver/simulate-day.js';
+import { daysBetween, simulateDay, type DaySimulation } from './solver/simulate-day.js';
 import type { ItemSize, Quantities, SolverInstaller, SolverJob } from './solver/types.js';
 import { TravelTimes } from './travel/travel-times.js';
 import { zonedInstant } from './zoned-time.js';
@@ -67,39 +65,17 @@ interface OldStop extends Group {
 interface Day {
   installerId: string;
   date: string;
-  plan: { id: string; status: PlanStatus; vanId: string; breaks: DayPlanBreak[] } | null;
+  plan: { id: string; status: PlanStatus; vanId: string } | null;
   before: OldStop[];
   after: Group[];
   /** The stop lands in this day. */
   receives: boolean;
   vanId: string;
-  /** The day's breaks after the change. */
-  breaks: DayPlanBreak[];
   sim?: DaySimulation;
   warnings: DayPlanWarning[];
 }
 
-type Edit = {
-  /** What moves; null when only the breaks of `breaks.planId` change. */
-  source: { routeStopId: string } | { jobIds: string[] } | null;
-  target: { installerId: string; date: string; position: number } | null;
-  force: boolean;
-  /**
-   * The installer changes their own published day: status moves are made on their behalf (not
-   * through the planner's transitions), the change is not announced to them as a planner's
-   * change, and work taken in or out is listed for the planner (planning_changes).
-   */
-  byInstaller?: boolean;
-  /** New breaks for a plan. */
-  breaks?: { planId: string; breaks: DayPlanBreak[] };
-};
-
-/** The outcome of a change by hand, as the API answers it. */
-export interface PlanEditOutcome {
-  dayPlans: Awaited<ReturnType<DayPlansService['byIds']>>;
-  removedDayPlanIds: string[];
-  warnings: PlanEditWarning[];
-}
+type Edit = { source: { routeStopId: string } | { jobIds: string[] }; target: { installerId: string; date: string; position: number } | null; force: boolean };
 
 /**
  * Changes day plans by hand: moves a stop (to another place, day or installer), plans open
@@ -119,31 +95,16 @@ export class PlanEditsService {
     private readonly events: EventEmitter2,
   ) {}
 
-  move(actor: Actor, input: PlanningMove): Promise<PlanEditOutcome> {
+  move(actor: Actor, input: PlanningMove) {
     const source = 'routeStopId' in input ? { routeStopId: input.routeStopId } : { jobIds: [...new Set(input.jobIds)] };
     return this.edit(actor, { source, target: { installerId: input.toInstallerId, date: input.toDate, position: input.position }, force: input.force ?? false });
   }
 
-  unplan(actor: Actor, routeStopId: string, force: boolean): Promise<PlanEditOutcome> {
+  unplan(actor: Actor, routeStopId: string, force: boolean) {
     return this.edit(actor, { source: { routeStopId }, target: null, force });
   }
 
-  /** The installer moves a stop within their own day, or takes open work from the backlog into it. */
-  moveInOwnDay(actor: Actor, plan: { installerId: string; date: string }, source: { routeStopId: string } | { jobIds: string[] }, position: number, force: boolean) {
-    return this.edit(actor, { source, target: { installerId: plan.installerId, date: plan.date, position }, force, byInstaller: true });
-  }
-
-  /** The installer takes a stop out of their own day: its jobs are to be planned again. */
-  unplanFromOwnDay(actor: Actor, routeStopId: string) {
-    return this.edit(actor, { source: { routeStopId }, target: null, force: true, byInstaller: true });
-  }
-
-  /** Replaces the breaks of a plan; the day is driven again with them. */
-  setBreaks(actor: Actor, planId: string, breaks: DayPlanBreak[], byInstaller: boolean) {
-    return this.edit(actor, { source: null, target: null, force: true, byInstaller, breaks: { planId, breaks } });
-  }
-
-  private async edit(actor: Actor, edit: Edit): Promise<PlanEditOutcome> {
+  private async edit(actor: Actor, edit: Edit) {
     const calendar = await this.settings.workCalendar();
     if (edit.target && edit.target.date < localDate(new Date(), calendar.timeZone)) {
       throw new BadRequestException('A stop can be planned from today on');
@@ -155,11 +116,11 @@ export class PlanEditsService {
       const days = await this.days(tx, edit, moving, sourcePlan);
       await this.simulate(tx, days, calendar);
 
-      const warnings = this.warnings(days, moving, sourcePlan, edit.byInstaller);
+      const warnings = this.warnings(days, moving, sourcePlan);
       if (warnings.length > 0 && !edit.force) {
         throw new ConflictException({ statusCode: 409, error: 'Conflict', message: 'The change has warnings; send force to save it anyway', warnings });
       }
-      return { ...(await this.save(tx, actor, edit, days, moving, sourcePlan)), warnings };
+      return { ...(await this.save(tx, actor, days, moving, sourcePlan)), warnings };
     });
 
     for (const event of outcome.events) this.events.emit(DayPlanChanged.event, event);
@@ -172,12 +133,6 @@ export class PlanEditsService {
 
   /** The stop to move or take out, or the open jobs to plan; refused when that can't be done. */
   private async source(tx: Tx, edit: Edit): Promise<{ moving: Group; sourcePlan: Day['plan'] }> {
-    if (!edit.source) {
-      const [plan] = await tx.select().from(dayPlans).where(eq(dayPlans.id, edit.breaks!.planId)).for('update');
-      if (!plan) throw new NotFoundException('Day plan not found');
-      if (plan.status === 'DONE') throw new WorkflowError('This day plan is done');
-      return { moving: { routeStopId: null, projectId: '', jobIds: [], passed: false }, sourcePlan: { id: plan.id, status: plan.status, vanId: plan.vanId, breaks: plan.breaks } };
-    }
     if ('routeStopId' in edit.source) {
       const [stop] = await tx.select().from(routeStops).where(eq(routeStops.id, edit.source.routeStopId));
       if (!stop || stop.type !== 'JOB' || !stop.projectId) throw new NotFoundException('Stop not found');
@@ -198,7 +153,7 @@ export class PlanEditsService {
       }
       return {
         moving: { routeStopId: stop.id, projectId: stop.projectId, jobIds: stopJobs.map((j) => j.id), passed: false },
-        sourcePlan: { id: plan.id, status: plan.status, vanId: plan.vanId, breaks: plan.breaks },
+        sourcePlan: { id: plan.id, status: plan.status, vanId: plan.vanId },
       };
     }
 
@@ -224,8 +179,7 @@ export class PlanEditsService {
     if (sourcePlan) {
       const [row] = await tx.select({ installerId: dayPlans.installerId, date: dayPlans.date }).from(dayPlans).where(eq(dayPlans.id, sourcePlan.id));
       const before = await this.stopsOf(tx, sourcePlan.id);
-      const breaks = edit.breaks?.planId === sourcePlan.id ? edit.breaks.breaks : sourcePlan.breaks;
-      days.push({ ...row, plan: sourcePlan, before, after: before.filter((s) => s.routeStopId !== moving.routeStopId), receives: false, vanId: sourcePlan.vanId, breaks, warnings: [] });
+      days.push({ ...row, plan: sourcePlan, before, after: before.filter((s) => s.routeStopId !== moving.routeStopId), receives: false, vanId: sourcePlan.vanId, warnings: [] });
     }
     const target = edit.target;
     if (!target) return days;
@@ -250,12 +204,11 @@ export class PlanEditsService {
       day = {
         installerId: target.installerId,
         date: target.date,
-        plan: plan ? { id: plan.id, status: plan.status, vanId: plan.vanId, breaks: plan.breaks } : null,
+        plan: plan ? { id: plan.id, status: plan.status, vanId: plan.vanId } : null,
         before,
         after: [...before],
         receives: false,
         vanId: plan?.vanId ?? installer.vanId,
-        breaks: plan?.breaks ?? [],
         warnings: [],
       };
       days.push(day);
@@ -390,12 +343,6 @@ export class PlanEditsService {
         availability: { [day.date]: availability.window ?? availability.defaultWindow },
       };
       const order = day.after.flatMap((g) => g.jobIds);
-      // Breaks keep their place after their stop, wherever that stop is now; one whose stop left the day goes too.
-      day.breaks = day.breaks.filter((b) => b.afterStopId === null || day.after.some((g) => g.routeStopId === b.afterStopId));
-      const breaks: DayBreak[] = day.breaks.map((b) => {
-        const g = b.afterStopId === null ? -1 : day.after.findIndex((x) => x.routeStopId === b.afterStopId);
-        return { id: b.id, beforeJob: day.after.slice(0, g + 1).reduce((n, x) => n + x.jobIds.length, 0), seconds: b.minutes * 60 };
-      });
       day.sim = simulateDay(
         {
           days: [day.date],
@@ -413,7 +360,7 @@ export class PlanEditsService {
         day.date,
         order,
         installer.stock,
-        { lenient: true, breaks },
+        { lenient: true },
       )!;
       day.warnings.push(...day.sim.issues);
       for (const id of order) {
@@ -428,7 +375,7 @@ export class PlanEditsService {
    * What the planner is asked to confirm: the problems of the day the stop lands in (lateness
    * only for the jobs moved), and whether published plans change.
    */
-  private warnings(days: Day[], moving: Group, sourcePlan: Day['plan'], byInstaller = false): PlanEditWarning[] {
+  private warnings(days: Day[], moving: Group, sourcePlan: Day['plan']): PlanEditWarning[] {
     const warnings: PlanEditWarning[] = [];
     for (const day of days.filter((d) => d.receives)) {
       for (const w of day.warnings) {
@@ -437,7 +384,7 @@ export class PlanEditsService {
       }
     }
     const published = days.filter((d) => this.statusAfter(d, sourcePlan) !== 'DRAFT');
-    if (published.length > 0 && !byInstaller) {
+    if (published.length > 0) {
       warnings.push({ code: 'PUBLISHED_PLAN', plans: published.map((d) => ({ installerId: d.installerId, date: d.date, dayPlanId: d.plan?.id ?? null })) });
     }
     return warnings;
@@ -452,8 +399,7 @@ export class PlanEditsService {
     return sourcePlan && sourcePlan.status !== 'DRAFT' ? 'PUBLISHED' : 'DRAFT';
   }
 
-  private async save(tx: Tx, actor: Actor, edit: Edit, days: Day[], moving: Group, sourcePlan: Day['plan']) {
-    const byInstaller = edit.byInstaller === true;
+  private async save(tx: Tx, actor: Actor, days: Day[], moving: Group, sourcePlan: Day['plan']) {
     const { timeZone } = await this.settings.workCalendar(tx);
     const now = new Date();
 
@@ -462,7 +408,7 @@ export class PlanEditsService {
       if (day.plan || day.after.length === 0) continue;
       const status = this.statusAfter(day, sourcePlan);
       const [plan] = await tx.insert(dayPlans).values({ installerId: day.installerId, vanId: day.vanId, date: day.date, status }).returning();
-      day.plan = { id: plan.id, status, vanId: plan.vanId, breaks: [] };
+      day.plan = { id: plan.id, status, vanId: plan.vanId };
     }
 
     // Which existing stop each new job stop keeps (by its first job), so stops keep their ids.
@@ -498,15 +444,13 @@ export class PlanEditsService {
       const plan = day.plan!;
       if (!day.sim) continue;
       const ids = await writeRoute(tx, { dayPlanId: plan.id, date: day.date, timeZone, stops: day.sim.route.stops, reuse: reuse.get(day) });
-      // The installer's own changes are not news to them.
-      const published = plan.status !== 'DRAFT' && !byInstaller;
+      const published = plan.status !== 'DRAFT';
       await tx
         .update(dayPlans)
         .set({
           totalDriveSeconds: Math.round(day.sim.route.driveSeconds),
           totalDistanceMeters: Math.round(day.sim.route.distanceMeters),
           warnings: day.warnings,
-          breaks: day.breaks,
           ...(published ? { changedAt: now } : {}),
         })
         .where(eq(dayPlans.id, plan.id));
@@ -520,7 +464,7 @@ export class PlanEditsService {
     const removedPlanIds: string[] = [];
     for (const day of days) {
       if (day.after.length > 0 || !day.plan) continue;
-      if (day.plan.status !== 'DRAFT' && !byInstaller) changes.set(day, this.changesOf(day, [], moving, timeZone));
+      if (day.plan.status !== 'DRAFT') changes.set(day, this.changesOf(day, [], moving, timeZone));
       await tx.delete(dayPlans).where(eq(dayPlans.id, day.plan.id));
       removedPlanIds.push(day.plan.id);
     }
@@ -529,44 +473,20 @@ export class PlanEditsService {
     const target = days.find((d) => d.receives);
     const toPlanned = target && target.plan!.status !== 'DRAFT';
     const statusId = await defaultJobStatusId(tx, toPlanned ? 'PLANNED' : 'REQUESTED');
-    const phases = moving.jobIds.length
-      ? await tx
-          .select({ id: jobs.id, phase: jobStatuses.phase })
-          .from(jobs)
-          .innerJoin(jobStatuses, eq(jobStatuses.id, jobs.statusId))
-          .where(inArray(jobs.id, moving.jobIds))
-      : [];
-    // The installer's own moves are made on their behalf: the transitions are the planner's.
-    const changeStatus = (jobId: string) =>
-      byInstaller ? this.jobStatus.moveIn(tx, actor, { jobId, toStatusId: statusId }) : this.jobStatus.changeStatusIn(tx, actor, { jobId, toStatusId: statusId });
-    const sameDay = target && sourcePlan && days.find((d) => d.plan?.id === sourcePlan.id) === target;
+    const phases = await tx
+      .select({ id: jobs.id, phase: jobStatuses.phase })
+      .from(jobs)
+      .innerJoin(jobStatuses, eq(jobStatuses.id, jobs.statusId))
+      .where(inArray(jobs.id, moving.jobIds));
     for (const job of phases) {
       if (job.phase === 'CANCELLED') continue;
       if (toPlanned) {
-        // Assigned first: an installer only reaches jobs assigned to them.
+        if (job.phase === 'REQUESTED') await this.jobStatus.changeStatusIn(tx, actor, { jobId: job.id, toStatusId: statusId });
         await tx.update(jobs).set({ assignedInstallerId: target.installerId, plannedDate: target.date }).where(eq(jobs.id, job.id));
-        if (job.phase === 'REQUESTED') await changeStatus(job.id);
       } else {
-        if (job.phase === 'PLANNED') await changeStatus(job.id);
-        await tx
-          .update(jobs)
-          .set({ assignedInstallerId: null, plannedDate: null, ...(byInstaller && sourcePlan ? { returnedFromDate: days[0].date } : {}) })
-          .where(eq(jobs.id, job.id));
+        if (job.phase === 'PLANNED') await this.jobStatus.changeStatusIn(tx, actor, { jobId: job.id, toStatusId: statusId });
+        await tx.update(jobs).set({ assignedInstallerId: null, plannedDate: null }).where(eq(jobs.id, job.id));
       }
-    }
-
-    // What the installer took in or out of their day, for the planner to review.
-    if (byInstaller && moving.jobIds.length > 0 && !sameDay) {
-      const day = target ?? days[0];
-      await tx.insert(planningChanges).values({
-        kind: target ? 'TAKEN_FROM_BACKLOG' : 'REMOVED_BY_INSTALLER',
-        installerId: day.installerId,
-        date: day.date,
-        dayPlanId: day.plan && !removedPlanIds.includes(day.plan.id) ? day.plan.id : null,
-        projectId: moving.projectId,
-        jobIds: moving.jobIds,
-        createdById: actor.id,
-      });
     }
 
     // What changed in published plans, for the installer.

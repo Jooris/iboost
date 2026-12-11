@@ -11,7 +11,6 @@ export const actorColumns = {
   email: users.email,
   firstName: users.firstName,
   lastName: users.lastName,
-  phone: users.phone,
   role: users.role,
   locale: users.locale,
   immoCompanyId: users.immoCompanyId,

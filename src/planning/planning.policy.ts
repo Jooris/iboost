@@ -14,11 +14,6 @@ export class PlanningPolicy {
     return office(user) || user?.role === 'INSTALLER';
   }
 
-  /** Changing one's own working day (the service checks it is their plan); the office may too. */
-  ownDay(user: Actor | null): boolean {
-    return office(user) || user?.role === 'INSTALLER';
-  }
-
   /** Confirming a plan was seen is the installer's own (the service checks it is their plan). */
   confirmSeen(user: Actor | null): boolean {
     return user?.role === 'INSTALLER';

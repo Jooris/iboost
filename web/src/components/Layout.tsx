@@ -8,7 +8,6 @@ import { useApprovals } from '../pages/approvals';
 import { useI18n } from '../i18n/i18n-context';
 import type { MessageKey } from '../i18n/messages';
 import { useUnseenPlans } from './plan-changes';
-import { PhoneDialog } from './Contacts';
 import { ThemeToggle } from './ThemeToggle';
 
 type MenuItem = { to: string; key: MessageKey; icon: string };
@@ -45,7 +44,6 @@ export function Layout() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
-  const [phoneOpen, setPhoneOpen] = useState(false);
 
   // Another page opened, by the menu or any other link: fold the menu away again (narrow screens
   // only show it on demand). Adjusted while rendering, as React advises, rather than in an effect.
@@ -100,12 +98,8 @@ export function Layout() {
               {user.firstName} {user.lastName}
             </strong>
             <span className="user-role">{t(`role.${user.role}`)}</span>
-            <button type="button" className="btn btn-link small user-phone" onClick={() => setPhoneOpen(true)}>
-              📞 {user.phone || t('contacts.addPhone')}
-            </button>
           </div>
         </div>
-        {phoneOpen && <PhoneDialog onClose={() => setPhoneOpen(false)} />}
         <div className="user-tools">
           <select aria-label={t('common.language')} value={locale} onChange={(e) => setLocale(e.target.value as Locale)} className="locale">
             <option value="nl">NL</option>

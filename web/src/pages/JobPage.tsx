@@ -7,9 +7,6 @@ import type { JobDetail, NextStatus } from '../api/types';
 import { useUser } from '../auth/auth-context';
 import { isOffice } from '../auth/roles';
 import { navigationUrl, wazeUrl } from '../components/map';
-import { CommentsLog } from '../components/CommentsLog';
-import { CallButtons } from '../components/Contacts';
-import { JobEventLog } from '../components/JobEventLog';
 import { MapView } from '../components/MapView';
 import { PriceBreakdown } from '../components/JobPriceView';
 import { Button, Dialog, ErrorMessage, Field, Loading, StatusBadge } from '../components/ui';
@@ -128,7 +125,6 @@ export function JobPage() {
             </a>
           </div>
         )}
-        <CallButtons contacts={j.contacts} />
       </header>
 
       <div className="job-section">
@@ -231,17 +227,23 @@ export function JobPage() {
 
       {!installer && j.location && <MapView markers={[{ position: j.location, kind: 'job' }]} />}
 
-      {/* The event log: every step with who did it, the remark and the photos of that step. */}
-      <div className="job-section">
-        <h2>{t('jobs.history')}</h2>
-        <JobEventLog job={j} />
-      </div>
-
-      {/* ImmoBoost's internal comments on the job, with its full log; not for the immo company. */}
-      {(installer || isOffice(user.role)) && (
-        <div className="job-section">
-          <CommentsLog target={{ kind: 'job', id: j.id }} />
-        </div>
+      {j.history.length > 0 && (
+        <details className="job-section">
+          <summary>
+            <h2>{t('jobs.history')}</h2>
+          </summary>
+          <ol className="timeline">
+            {j.history.map((h) => (
+              <li key={h.id}>
+                <StatusBadge row={config.row('job-statuses', h.toStatusId)} /> <span className="muted">
+                  {date(h.createdAt)} {time(h.createdAt)}
+                  {h.automatic ? ` · ${t('jobs.automatic')}` : ''}
+                </span>
+                {h.comment && <p className="prewrap">{h.comment}</p>}
+              </li>
+            ))}
+          </ol>
+        </details>
       )}
 
       <Dialog title={choice ? nameOf(choice) : ''} open={!!choice} onClose={() => setChoice(null)}>

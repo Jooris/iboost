@@ -74,33 +74,3 @@ export function planPushText(locale: Locale, date: string, summary: PlanPushSumm
   const parts = counts.map((kind, i) => t[kind](summary[kind], i === 0));
   return { title: t.changedTitle, body: `${capitalize(day)}: ${parts.join(', ')}` };
 }
-
-const CLOSED_TEXTS: Record<Locale, { title: (name: string) => string; open: (n: number) => string; allDone: string; review: (day: string) => string }> = {
-  nl: {
-    title: (name) => `${name} sloot de werkdag af`,
-    open: (n) => `${n} ${n === 1 ? 'taak' : 'taken'} niet af, terug bij in te plannen.`,
-    allDone: 'Alles is af.',
-    review: (day) => `Bekijk de planning van ${day}.`,
-  },
-  fr: {
-    title: (name) => `${name} a clôturé sa journée`,
-    open: (n) => `${n} ${n === 1 ? 'tâche non terminée, remise' : 'tâches non terminées, remises'} à planifier.`,
-    allDone: 'Tout est terminé.',
-    review: (day) => `Vérifiez le planning du ${day}.`,
-  },
-  en: {
-    title: (name) => `${name} closed the working day`,
-    open: (n) => `${n} ${n === 1 ? 'job' : 'jobs'} not done, back to be planned.`,
-    allDone: 'Everything is done.',
-    review: (day) => `Review the plan for ${day}.`,
-  },
-};
-
-/**
- * For the planner, when an installer closed their day: "Jan Peeters sloot de werkdag af" + "2 taken
- * niet af, terug bij in te plannen. Bekijk de planning van dinsdag 15/12."
- */
-export function dayClosedPushText(locale: Locale, installerName: string, openCount: number, reviewDate: string): { title: string; body: string } {
-  const t = CLOSED_TEXTS[locale];
-  return { title: t.title(installerName), body: `${openCount > 0 ? t.open(openCount) : t.allDone} ${t.review(dayName(locale, reviewDate))}` };
-}

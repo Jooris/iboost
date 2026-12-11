@@ -53,7 +53,6 @@ const setup = ({ phase = 'PLANNED', moves }: { phase?: JobPhase; moves?: (body: 
   const calls = fakeApi({
     'GET /api/auth/me': [401, {}],
     'GET /api/config': [200, { lists: {}, settings: {} }],
-    'GET /api/planning/changes': [200, []],
     'GET /api/users': [200, [user('i1', 'Tom', 'Claes'), user('i2', 'An', 'Peeters'), user('i3', 'Bart', 'Maes')]],
     'GET /api/day-plans': [200, [planOf('p1', 'i1', 'Tom Claes', day, phase), planOf('p2', 'i2', 'An Peeters', day)]],
     'GET /api/jobs': [
@@ -219,7 +218,6 @@ describe('planner: changing plans by hand', () => {
     fakeApi({
       'GET /api/auth/me': [401, {}],
       'GET /api/config': [200, { lists: {}, settings: {} }],
-      'GET /api/planning/changes': [200, []],
       'GET /api/users': [200, [user('i1', 'Tom', 'Claes')]],
       'GET /api/day-plans': [200, [{ ...planOf('p1', 'i1', 'Tom Claes', day), warnings: [{ code: 'DAY_TOO_LONG', minutesLate: 30 }] }]],
       'GET /api/jobs': [200, { items: [], nextCursor: null }],

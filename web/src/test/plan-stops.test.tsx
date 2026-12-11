@@ -103,7 +103,6 @@ describe('planning page', () => {
     const calls = fakeApi({
       'GET /api/auth/me': [401, {}],
       'GET /api/config': [200, { lists: { 'item-categories': [{ id: 'cat', code: 'FOUNDATION', label: { nl: 'Fundering', fr: 'F', en: 'F' }, sortOrder: 0, active: true }] }, settings: {} }],
-      'GET /api/planning/changes': [200, []],
       'GET /api/items': [200, [{ id: 'b', sku: 'BLOCK', name: 'Betonblok' }]],
       'GET /api/day-plans': [200, [draft]],
       'GET /api/jobs': [200, { items: [{ id: 'j9', projectId: 'pr9', typeId: 't1', effect: 'INSTALL', urgencyId: 'u1', deadline: addDays(day, -2), estimatedMinutes: 30, description: null, address: { street: 'Veldstraat', houseNumber: '9', box: null, postalCode: '9000', city: 'Gent' }, location: null }], nextCursor: null }],
@@ -138,7 +137,6 @@ describe('planning page', () => {
     const calls = fakeApi({
       'GET /api/auth/me': [401, {}],
       'GET /api/config': [200, config],
-      'GET /api/planning/changes': [200, []],
       'GET /api/items': [200, [{ id: 'b', sku: 'BLOCK', name: 'Betonblok' }]],
       'GET /api/day-plans': [200, [onDay(plan, monday), onDay(plan, wednesday, { id: 'p2', status: 'DRAFT', installerId: 'i2', installerName: 'An Peeters' })]],
       'GET /api/jobs': [200, { items: [], nextCursor: null }],
@@ -208,7 +206,6 @@ describe('planning page', () => {
     const calls = fakeApi({
       'GET /api/auth/me': [401, {}],
       'GET /api/config': [200, { lists: {}, settings: {} }],
-      'GET /api/planning/changes': [200, []],
       'GET /api/day-plans': [200, []],
       'GET /api/jobs': [200, { items: [{ id: 'j9', projectId: 'pr9', typeId: 't1', effect: 'INSTALL', urgencyId: 'u1', deadline: '2030-01-01', estimatedMinutes: 30, description: null, address: { street: 'Veldstraat', houseNumber: '9', box: null, postalCode: '9000', city: 'Gent' }, location: null }], nextCursor: null }],
       'POST /api/planning/runs': [201, { travelTimes: 'ROAD', plans: [{ id: 'p2', installerId: 'i1', date: '2030-01-01', jobCount: 3 }], unplanned: [{ jobId: 'j9', reason: 'NO_LOCATION' }] }],
