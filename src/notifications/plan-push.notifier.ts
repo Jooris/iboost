@@ -10,7 +10,6 @@ import { addDays } from '../planning/zoned-time.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { localDate } from '../workflow/working-days.js';
 import { planPushText, type PlanPushSummary } from './plan-push.texts.js';
-import { deliver } from './push-delivery.js';
 import { PushSender, type PushMessage } from './push-sender.js';
 import { PushSubscriptionsService } from './push-subscriptions.service.js';
 
@@ -109,7 +108,24 @@ export class PlanPushNotifier implements OnModuleDestroy {
     });
     if (messages.length === 0) return;
 
-    await deliver(this.sender, this.subscriptions, this.logger, targets, messages);
+    const gone = new Set<string>();
+    const used = new Set<string>();
+    for (const message of messages) {
+      await Promise.all(
+        targets
+          .filter((target) => !gone.has(target.id))
+          .map(async (target) => {
+            try {
+              const outcome = await this.sender.send(target, message);
+              (outcome === 'gone' ? gone : used).add(target.id);
+            } catch (error) {
+              this.logger.warn(`Push to ${new URL(target.endpoint).host} failed: ${(error as Error).message}`);
+            }
+          }),
+      );
+    }
+    await this.subscriptions.remove([...gone]);
+    await this.subscriptions.markUsed([...used].filter((id) => !gone.has(id)));
   }
 }
 

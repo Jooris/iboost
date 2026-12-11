@@ -44,22 +44,3 @@ export class DayPlanPublished {
     readonly publishedById: string,
   ) {}
 }
-
-/**
- * Emitted (after the transaction commits) when an installer closed their working day: work still
- * open went back to be planned. The planner is told to review the installer's next day plan.
- */
-export class DayPlanClosed {
-  static readonly event = 'day-plan.closed';
-
-  constructor(
-    readonly dayPlanId: string,
-    readonly installerId: string,
-    readonly date: string,
-    /** Jobs that were still open and went back to be planned. */
-    readonly openJobIds: readonly string[],
-    /** The installer's next day plan (or next working day) the planner should review. */
-    readonly reviewDate: string,
-    readonly closedById: string,
-  ) {}
-}

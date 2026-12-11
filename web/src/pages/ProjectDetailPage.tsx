@@ -5,15 +5,13 @@ import { api } from '../api/client';
 import { useConfig } from '../api/config';
 import type { Advertisement, InstallationMethod, Item, JobDetail, NextStatus, ProjectDetail, ProjectJob } from '../api/types';
 import { useUser } from '../auth/auth-context';
-import { isImmo, isOffice } from '../auth/roles';
-import { CommentsLog } from '../components/CommentsLog';
-import { CallButtons } from '../components/Contacts';
+import { isImmo } from '../auth/roles';
 import { PriceTag } from '../components/JobPriceView';
-import { JobEventLog } from '../components/JobEventLog';
 import { MapView } from '../components/MapView';
 import { Button, Dialog, Empty, ErrorMessage, Field, Loading, StatusBadge } from '../components/ui';
 import { formatAddress } from '../format';
 import { useI18n } from '../i18n/i18n-context';
+import { stepsWithPhotos } from './job-steps';
 
 /** Job phases in which a job is still open: asked for, but not yet done and approved. */
 const OPEN_PHASES = new Set(['REQUESTED', 'PLANNED', 'IN_PROGRESS', 'WORK_DONE']);
@@ -98,7 +96,6 @@ export function ProjectDetailPage() {
         )}
       </div>
 
-      <CallButtons contacts={p.contacts} />
       {p.phase === 'CLOSING' && <p className="alert alert-info">{t('detail.closing')}</p>}
 
       <div className="detail-columns">
@@ -179,14 +176,6 @@ export function ProjectDetailPage() {
           )}
 
           <History project={p} adTitle={(adId) => adTitle(p.advertisements.find((a) => a.id === adId))} />
-
-          {/* ImmoBoost's own conversation about the project and its jobs; the immo company never sees it. */}
-          {isOffice(user.role) && (
-            <CommentsLog
-              target={{ kind: 'project', id: p.id }}
-              jobs={p.jobs.map((j) => ({ id: j.id, name: `${label(config.row('job-types', j.typeId)?.label)} · ${adTitle(p.advertisements.find((a) => a.id === j.advertisementId))}` }))}
-            />
-          )}
         </div>
 
         <div className="stack">
@@ -389,17 +378,47 @@ function History({ project, adTitle }: { project: ProjectDetail; adTitle: (adId:
   );
 }
 
-/** A job's event log (who did each step, remarks, photos); loaded only when opened. */
+/** A job's status changes with their comments, and its photos; loaded only when opened. */
 function JobSteps({ jobId }: { jobId: string }) {
-  const { t } = useI18n();
+  const { t, label, date, time } = useI18n();
+  const config = useConfig();
   const [open, setOpen] = useState(false);
   const detail = useQuery({ queryKey: ['job', jobId], queryFn: () => api.get<JobDetail>(`/jobs/${jobId}`), enabled: open });
+  const grouped = detail.data && stepsWithPhotos(detail.data.history, detail.data.photos);
+  const photoList = (photos: JobDetail['photos']) =>
+    photos.length > 0 && (
+      <div className="photos">
+        {photos.map((ph) => (
+          <a key={ph.id} href={ph.url} target="_blank" rel="noreferrer">
+            <img src={ph.url} alt={t('jobs.photoAlt', { date: date(ph.takenAt ?? ph.createdAt) })} loading="lazy" />
+          </a>
+        ))}
+      </div>
+    );
   return (
     <details onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>{t('detail.steps')}</summary>
       <ErrorMessage error={detail.error} />
       {open && detail.isPending && <Loading />}
-      {detail.data && <JobEventLog job={detail.data} />}
+      {detail.data && grouped && (
+        <>
+          <ul className="plain small-text steps">
+            {grouped.steps.map((h) => (
+              <li key={h.id}>
+                <StatusBadge row={config.row('job-statuses', h.toStatusId)} />{' '}
+                <span className="muted">
+                  {date(h.createdAt)} {time(h.createdAt)}
+                  {h.automatic ? ` · ${t('jobs.automatic')}` : ''}
+                </span>
+                {h.comment && <div className="quote">“{h.comment}”</div>}
+                {photoList(h.photos)}
+              </li>
+            ))}
+          </ul>
+          {photoList(grouped.earlier)}
+          {detail.data.history.length === 0 && detail.data.photos.length === 0 && <p className="muted small-text">{label(config.row('job-statuses', detail.data.statusId)?.label)}</p>}
+        </>
+      )}
     </details>
   );
 }

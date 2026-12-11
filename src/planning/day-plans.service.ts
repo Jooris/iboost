@@ -162,8 +162,6 @@ export class DayPlansService {
         warnings: dayPlans.warnings,
         changedAt: dayPlans.changedAt,
         installerSeenAt: dayPlans.installerSeenAt,
-        breaks: dayPlans.breaks,
-        closedAt: dayPlans.closedAt,
       })
       .from(dayPlans)
       .innerJoin(users, eq(users.id, dayPlans.installerId))
@@ -193,7 +191,6 @@ export class DayPlansService {
         accessNotes: projects.accessNotes,
         immoCompany: immoCompanies.name,
         warehouseId: routeStops.warehouseId,
-        breakId: routeStops.breakId,
         warehouseName: warehouses.name,
         warehouseLocation: warehouses.location,
       })

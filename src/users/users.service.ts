@@ -6,7 +6,7 @@ import { IMMO_ROLES, isImmoUser, type Actor } from '../auth/actor.js';
 import { normalizeEmail } from '../auth/users.repository.js';
 import type { Database } from '../db/database.js';
 import { users } from '../db/schema.js';
-import type { CreateUser, ListUsers, OwnProfile, UpdateUser } from './users.schemas.js';
+import type { CreateUser, ListUsers, UpdateUser } from './users.schemas.js';
 
 /** What the API shows of a user: never the password hash, only whether one is set. */
 const userColumns = {
@@ -86,12 +86,6 @@ export class UsersService {
     }
     const [row] = await this.db.update(users).set(input).where(eq(users.id, id)).returning(userColumns);
     if (input.active === false) await this.signIn.signOutEverywhere(id);
-    return row;
-  }
-
-  /** A user changes their own phone number or language. */
-  async updateSelf(actor: Actor, input: OwnProfile) {
-    const [row] = await this.db.update(users).set(input).where(eq(users.id, actor.id)).returning(userColumns);
     return row;
   }
 

@@ -3,7 +3,6 @@ import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, asc, desc, eq, gte, ilike, inArray, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import { IMMO_ROLES, isImmoUser, type Actor } from '../auth/actor.js';
 import { toPoint, withLatLng } from '../common/geo.js';
-import { contactsFor } from '../contacts/contacts.js';
 import type { Database, Tx } from '../db/database.js';
 import {
   advertisements,
@@ -154,8 +153,7 @@ export class ProjectsService {
       .where(eq(jobs.projectId, id))
       .orderBy(asc(jobs.createdAt));
     const prices = seesPrices(actor) ? await this.pricing.priceJobs(projectJobs.map((j) => j.id)) : new Map();
-    const contacts = await contactsFor(this.db, actor, { projectId: id, jobIds: projectJobs.map((j) => j.id), focus: 'project' });
-    return { ...present(project), advertisements: ads, jobs: projectJobs.map((j) => ({ ...j, price: prices.get(j.id) ?? null })), contacts };
+    return { ...present(project), advertisements: ads, jobs: projectJobs.map((j) => ({ ...j, price: prices.get(j.id) ?? null })) };
   }
 
   // ---------------------------------------------------------------- writing

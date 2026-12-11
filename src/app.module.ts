@@ -10,7 +10,6 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { trustedOrigins } from './app.setup.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
-import { CommentsModule } from './comments/comments.module.js';
 import { CompaniesModule } from './companies/companies.module.js';
 import { GeocodingModule } from './geocoding/geocoding.module.js';
 import { AppConfigModule } from './config/config.module.js';
@@ -71,7 +70,6 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     CatalogModule,
     StockModule,
     PlanningModule,
-    CommentsModule,
     NotificationsModule,
     PhotosModule,
     PricingModule,

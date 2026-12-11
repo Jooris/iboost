@@ -146,8 +146,7 @@ configured number of working days in the from-status, counted with the working w
 public holidays. If several automatic transitions leave the same status, the shortest wait wins.
 
 Every status change is kept in the job's status history (who, when, comment, and whether it was
-automatic). The job's **event log** shows each step with the name of the person who made it (or
-"ImmoBoost app" for the engine's own moves), the remark, and the photos taken during that step.
+automatic).
 
 A job may depend on another job (e.g. a sticker on a billboard whose installation isn't done
 yet); it can't be planned before, or earlier in the day than, its dependency.
@@ -173,12 +172,6 @@ Installers only see and change the jobs assigned to them.
 can add or remove photos until the job is invoiced. Everyone who sees the job sees its photos:
 the immo company approves or rejects the work from them. The file type is checked from the
 file's content; photos are private and only served through the app.
-
-**Comments.** ImmoBoost's staff talk about a project or a job in comments (`comments`), which
-the immo company never sees: the office on every project and job, an installer on the jobs
-assigned to them. They are shown in the **full log**: every comment and every status step (who,
-when, remark), oldest first; a project's log covers all its jobs, and a comment on a project may
-be about one of its jobs.
 
 ### Urgency → deadline and price
 
@@ -349,43 +342,8 @@ changes. The page fetches again on focus and every two minutes. The planner's co
 "Not seen yet", or who saw it when. A plan taken away whole (its last stop taken out) is simply
 gone from the installer's list.
 
-### The installer's own day ("My day")
-
-The installer may change their own published day from today on (the office may do the same on
-any plan, through the same routes):
-
-- **Take work in** (`POST /day-plans/:id/moves` with `jobIds`): `GET /day-plans/:id/suggestions`
-  lists open work (`REQUESTED`, in no plan, with a location) per project, the best first: each
-  urgency rank, and a deadline that is due (2) or tomorrow (1), weighs as much as 5 km of
-  straight-line distance to the day's route (home and visits). Each suggestion says where it fits
-  best (the place that adds the least straight-line driving, after any started work); that place
-  is used when the move gives none.
-- **Change the order** (`POST /day-plans/:id/moves` with `routeStopId` and `position`).
-- **Take a visit out** (`DELETE /day-plans/:id/stops/:stopId`): its jobs are to be planned again.
-- **Breaks** (`POST /day-plans/:id/breaks` `{ afterStopId, minutes }`, `DELETE
-  /day-plans/:id/breaks/:breakId`): kept in `day_plans.breaks` and driven as a `BREAK` stop where
-  the van is, after the visit it follows (wherever that visit moves; it goes when the visit leaves
-  the day). Planning runs start without breaks.
-- **Close the day** (`POST /day-plans/:id/close` `{ note? }`, from that day on, also for a day
-  forgotten earlier): work still planned or in progress goes back to the default `REQUESTED`
-  status (the note in its history), off the route, and the plan is `DONE`.
-
-The installer's own changes go through the same engine as the planner's (times, driving, loads,
-warnings), but status moves are made on their behalf, not through the planner's transitions, and
-they are not announced to the installer as changes. Work taken out or left open gets
-`jobs.returned_from_date` (shown in its own colour in "To plan"), cleared when it is planned again.
-
-**Planning changes.** Work an installer took in, took out, or left open when closing the day is
-listed for the planner (`planning_changes`, `GET /planning/changes`) with the day planning to
-review because of it: the day itself for work taken in, otherwise the installer's next day plan
-(or next working day). `POST /planning/changes/:id/reviewed` takes it off the list. Closing a day
-sends `DayPlanClosed` (`day-plan.closed`); the planners get a push notification ("Jan Peeters
-sloot de werkdag af" + "2 taken niet af, terug bij in te plannen. Bekijk de planning van dinsdag
-15/12."), whose tap opens the planning on that day. Publishing a plan already notifies the
-installer to review it (see above).
-
 Van contents at the start of a changed day are the van's stock now (as for a planning run's
-first day). Not yet: checking warehouse stock against the loads.
+first day). Not yet: checking warehouse stock against the loads, breaks.
 
 ## Invoicing
 

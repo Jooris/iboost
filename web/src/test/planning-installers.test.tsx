@@ -56,7 +56,6 @@ describe('planner: every installer', () => {
     fakeApi({
       'GET /api/auth/me': [401, {}],
       'GET /api/config': [200, { lists: {}, settings: {} }],
-      'GET /api/planning/changes': [200, []],
       'GET /api/users': [200, [user('i1', 'Tom', 'Claes'), user('i2', 'An', 'Peeters'), user('i3', 'Bart', 'Maes'), user('i4', 'Dirk', 'Wouters')]],
       'GET /api/day-plans': [200, [planOf('p1', 'i1', 'Tom Claes', day), planOf('p5', 'i5', 'Eva Oud', day)]],
       'GET /api/jobs': [200, { items: [], nextCursor: null }],
@@ -100,7 +99,6 @@ describe('planner: installer filter', () => {
     return fakeApi({
       'GET /api/auth/me': [401, {}],
       'GET /api/config': [200, { lists: {}, settings: {} }],
-      'GET /api/planning/changes': [200, []],
       'GET /api/users': [200, [user('i1', 'Tom', 'Claes'), user('i2', 'An', 'Peeters'), user('i3', 'Bart', 'Maes')]],
       'GET /api/day-plans': [
         200,

@@ -124,11 +124,7 @@ export class JobStatusService {
     const plan = planJobPhaseChange(project, job, to.phase, ads, projectJobs);
 
     const now = new Date();
-    // Planned again: no longer work that came back from an installer's day.
-    await tx
-      .update(jobs)
-      .set({ statusId: to.id, statusChangedAt: now, ...(to.phase === 'PLANNED' ? { returnedFromDate: null } : {}) })
-      .where(eq(jobs.id, job.id));
+    await tx.update(jobs).set({ statusId: to.id, statusChangedAt: now }).where(eq(jobs.id, job.id));
     await tx.insert(jobStatusHistory).values({
       jobId: job.id,
       fromStatusId: job.statusId,

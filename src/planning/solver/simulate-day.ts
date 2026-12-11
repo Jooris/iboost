@@ -22,17 +22,6 @@ export interface SimulateOptions {
    * back as `issues` instead of a null result. Needs a working window for the date.
    */
   lenient?: boolean;
-  /**
-   * Breaks to take where the van is, before the job at `beforeJob` (an index in the job order;
-   * the number of jobs = after the last one, before driving home).
-   */
-  breaks?: readonly DayBreak[];
-}
-
-export interface DayBreak {
-  id: string;
-  beforeJob: number;
-  seconds: number;
 }
 
 const DAY_MS = 86_400_000;
@@ -145,19 +134,8 @@ export function simulateDay(
     late += lateCost(job, date, costs.lateDaySeconds);
   };
 
-  /** The breaks planned before job k: a BREAK stop where the van is now. */
-  const takeBreaks = (k: number) => {
-    for (const b of options.breaks ?? []) {
-      if (b.beforeJob !== k) continue;
-      const arrival = t;
-      t += b.seconds;
-      stops.push({ ...stop('BREAK', at, arrival, t, 0, 0), breakId: b.id });
-    }
-  };
-
   for (let k = 0; k < jobs.length; k++) {
     const job = jobs[k];
-    takeBreaks(k);
     if (!covers(inv, job.out) || !fits(afterJob(inv, job), installer, items)) {
       if (input.warehouses.length === 0) {
         if (!lenient) return null;
@@ -216,7 +194,6 @@ export function simulateDay(
     if (t > window.end && !lenient) return null;
   }
 
-  takeBreaks(jobs.length);
   const { d, m } = driveTo(installer.home);
   if (t > window.end && !lenient) return null;
   stops.push(stop('END', at, t, t, d, m));
