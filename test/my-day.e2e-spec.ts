@@ -172,8 +172,10 @@ describe('My day: the installer changes and closes their own day (e2e)', () => {
     expect(closed[0].reviewDate > today).toBe(true);
 
     // The remark is kept with the job's history.
-    const detail = (await t.http().get(`/api/jobs/${job.b}`).set('Cookie', planner).expect(200)).body as { history: { comment: string | null }[] };
+    const detail = (await t.http().get(`/api/jobs/${job.b}`).set('Cookie', planner).expect(200)).body as { history: { comment: string | null; changedByName: string | null }[] };
     expect(detail.history.at(-1)?.comment).toBe('Gate was locked');
+    // With who made each step.
+    expect(detail.history.at(-1)).toMatchObject({ changedByName: 'Test INSTALLER', changedByRole: 'INSTALLER' });
 
     const changes = (await t.http().get('/api/planning/changes').set('Cookie', planner).expect(200)).body as { id: string; kind: string; note: string | null; review: { date: string } }[];
     const notDone = changes.filter((c) => c.kind === 'NOT_COMPLETED');

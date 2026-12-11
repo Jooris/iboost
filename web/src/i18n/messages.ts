@@ -741,6 +741,7 @@ const en = {
   'plan.changes.reviewed': 'Reviewed',
   'plan.break': 'Break',
   'push.introPlanner': 'Get a notification when an installer closes their working day, so you can review their next day.',
+  'jobs.bySystem': 'ImmoBoost app',
 };
 
 export type MessageKey = keyof typeof en;
@@ -1486,6 +1487,7 @@ const nl: Record<MessageKey, string> = {
   'plan.changes.reviewed': 'Bekeken',
   'plan.break': 'Pauze',
   'push.introPlanner': 'Krijg een melding als een plaatser zijn werkdag afsluit, zodat je zijn volgende dag kan nakijken.',
+  'jobs.bySystem': 'ImmoBoost-app',
 };
 
 const fr: Record<MessageKey, string> = {
@@ -2229,6 +2231,7 @@ const fr: Record<MessageKey, string> = {
   'plan.changes.reviewed': 'Vérifié',
   'plan.break': 'Pause',
   'push.introPlanner': 'Recevez une notification quand un placeur clôture sa journée, pour vérifier sa journée suivante.',
+  'jobs.bySystem': 'App ImmoBoost',
 };
 
 export const messages: Record<Locale, Record<MessageKey, string>> = { en, nl, fr };

@@ -7,6 +7,7 @@ import type { JobDetail, NextStatus } from '../api/types';
 import { useUser } from '../auth/auth-context';
 import { isOffice } from '../auth/roles';
 import { navigationUrl, wazeUrl } from '../components/map';
+import { JobEventLog } from '../components/JobEventLog';
 import { MapView } from '../components/MapView';
 import { PriceBreakdown } from '../components/JobPriceView';
 import { Button, Dialog, ErrorMessage, Field, Loading, StatusBadge } from '../components/ui';
@@ -227,24 +228,11 @@ export function JobPage() {
 
       {!installer && j.location && <MapView markers={[{ position: j.location, kind: 'job' }]} />}
 
-      {j.history.length > 0 && (
-        <details className="job-section">
-          <summary>
-            <h2>{t('jobs.history')}</h2>
-          </summary>
-          <ol className="timeline">
-            {j.history.map((h) => (
-              <li key={h.id}>
-                <StatusBadge row={config.row('job-statuses', h.toStatusId)} /> <span className="muted">
-                  {date(h.createdAt)} {time(h.createdAt)}
-                  {h.automatic ? ` · ${t('jobs.automatic')}` : ''}
-                </span>
-                {h.comment && <p className="prewrap">{h.comment}</p>}
-              </li>
-            ))}
-          </ol>
-        </details>
-      )}
+      {/* The event log: every step with who did it, the remark and the photos of that step. */}
+      <div className="job-section">
+        <h2>{t('jobs.history')}</h2>
+        <JobEventLog job={j} />
+      </div>
 
       <Dialog title={choice ? nameOf(choice) : ''} open={!!choice} onClose={() => setChoice(null)}>
         <form

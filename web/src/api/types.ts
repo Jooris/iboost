@@ -135,8 +135,9 @@ export interface Job {
 
 export interface JobDetail extends Job {
   items: { itemId: string; sku: string; name: string; kind: string; direction: 'OUT' | 'IN'; quantity: number }[];
-  photos: { id: string; url: string; contentType: string; takenAt: string | null; createdAt: string; uploadedById: string }[];
-  history: { id: string; fromStatusId: string | null; toStatusId: string; changedById: string | null; automatic: boolean; comment: string | null; createdAt: string }[];
+  photos: { id: string; url: string; contentType: string; takenAt: string | null; createdAt: string; uploadedById: string; uploadedByName?: string | null }[];
+  /** Status changes, oldest first: who made each (null: the app itself), when, and the remark. */
+  history: { id: string; fromStatusId: string | null; toStatusId: string; changedById: string | null; changedByName?: string | null; automatic: boolean; comment: string | null; createdAt: string }[];
   price?: JobPrice | null;
 }
 

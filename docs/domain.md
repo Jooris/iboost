@@ -146,7 +146,8 @@ configured number of working days in the from-status, counted with the working w
 public holidays. If several automatic transitions leave the same status, the shortest wait wins.
 
 Every status change is kept in the job's status history (who, when, comment, and whether it was
-automatic).
+automatic). The job's **event log** shows each step with the name of the person who made it (or
+"ImmoBoost app" for the engine's own moves), the remark, and the photos taken during that step.
 
 A job may depend on another job (e.g. a sticker on a billboard whose installation isn't done
 yet); it can't be planned before, or earlier in the day than, its dependency.

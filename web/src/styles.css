@@ -712,3 +712,9 @@ td.minus { color: var(--danger); }
 .suggestion { display: flex; gap: 0.75rem; align-items: center; padding: 0.6rem 0.75rem; background: var(--surface-2); border-radius: 12px; }
 .suggestion-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
 .break-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+
+/* A job's event log: who did each step, the remark, the photos of the step. */
+.event-log { display: flex; flex-direction: column; gap: 0.75rem; border-left: 2px solid var(--line); padding-left: 0.9rem; }
+.event-step { display: flex; flex-direction: column; gap: 0.35rem; position: relative; }
+.event-step::before { content: ''; position: absolute; left: calc(-0.9rem - 6px); top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.event-head { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }

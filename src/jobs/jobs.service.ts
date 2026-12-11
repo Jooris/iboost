@@ -16,6 +16,7 @@ import {
   jobTypes,
   projects,
   urgencies,
+  users,
 } from '../db/schema.js';
 import { seesPrices } from '../pricing/pricing.policy.js';
 import { PricingService } from '../pricing/pricing.service.js';
@@ -55,6 +56,9 @@ const jobColumns = {
 };
 
 const present = withLatLng;
+
+/** "First Last" of the joined user, or null. */
+const personName = sql<string | null>`nullif(trim(concat(${users.firstName}, ' ', ${users.lastName})), '')`;
 
 /** Reading jobs: the planner's list, a job's details, and what its next status can be. */
 @Injectable()
@@ -114,14 +118,29 @@ export class JobsService {
           takenAt: jobPhotos.takenAt,
           location: jobPhotos.location,
           uploadedById: jobPhotos.uploadedById,
+          uploadedByName: personName,
           createdAt: jobPhotos.createdAt,
         })
         .from(jobPhotos)
+        .leftJoin(users, eq(users.id, jobPhotos.uploadedById))
         .where(eq(jobPhotos.jobId, id))
         .orderBy(asc(jobPhotos.createdAt)),
       this.db
-        .select()
+        .select({
+          id: jobStatusHistory.id,
+          jobId: jobStatusHistory.jobId,
+          fromStatusId: jobStatusHistory.fromStatusId,
+          toStatusId: jobStatusHistory.toStatusId,
+          changedById: jobStatusHistory.changedById,
+          /** Who made the step; null when the engine did (automatic, or a consequence of another change). */
+          changedByName: personName,
+          changedByRole: users.role,
+          automatic: jobStatusHistory.automatic,
+          comment: jobStatusHistory.comment,
+          createdAt: jobStatusHistory.createdAt,
+        })
         .from(jobStatusHistory)
+        .leftJoin(users, eq(users.id, jobStatusHistory.changedById))
         .where(eq(jobStatusHistory.jobId, id))
         .orderBy(asc(jobStatusHistory.createdAt)),
       seesPrices(actor) ? this.pricing.priceJob(id) : null,
