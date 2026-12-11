@@ -167,6 +167,8 @@ marked public. Errors: 400 invalid input, 401 not signed in, 403 role not allowe
 | `POST /day-plans/:id/breaks` `{ afterStopId, minutes }`, `DELETE /day-plans/:id/breaks/:breakId` | installer (own), planner, admin | breaks; the day is driven again |
 | `POST /day-plans/:id/close` `{ note? }` | installer (own), planner, admin | close the working day; open work goes back to be planned, the planners are notified |
 | `GET /planning/changes?all=`, `POST /planning/changes/:id/reviewed` | planner, admin | work installers left open, took in or took out, with the day to review |
+| `GET /jobs/:id/log`, `POST /jobs/:id/comments` `{ body }` | planner, admin; installer (own jobs) | ImmoBoost's internal comments on a job, in its full log with every status step |
+| `GET /projects/:id/log`, `POST /projects/:id/comments` `{ body, jobId? }` | planner, admin | the same for a project and all its jobs; a comment may be about one job |
 | `GET /push/public-key` | signed in | VAPID public key, `null` without push on the server |
 | `POST /push/subscriptions` (a `PushSubscription`), `DELETE /push/subscriptions` `{ endpoint }` | signed in (own devices) | turn push notifications on or off for this browser; someone else's: 404 |
 | `GET /price-list`, `POST /price-list`, `PATCH /price-list/:id`, `DELETE /price-list/:id` | admin | prices in euro cents excl. VAT; `immoCompanyId: null` is the default |

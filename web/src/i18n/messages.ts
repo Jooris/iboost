@@ -742,6 +742,13 @@ const en = {
   'plan.break': 'Break',
   'push.introPlanner': 'Get a notification when an installer closes their working day, so you can review their next day.',
   'jobs.bySystem': 'ImmoBoost app',
+  'comments.title': 'ImmoBoost comments',
+  'comments.intro': 'Only ImmoBoost sees these, with every step of the work for reference.',
+  'comments.none': 'Nothing yet.',
+  'comments.about': 'About',
+  'comments.aboutProject': 'The whole project',
+  'comments.new': 'New comment',
+  'comments.add': 'Add comment',
 };
 
 export type MessageKey = keyof typeof en;
@@ -1488,6 +1495,13 @@ const nl: Record<MessageKey, string> = {
   'plan.break': 'Pauze',
   'push.introPlanner': 'Krijg een melding als een plaatser zijn werkdag afsluit, zodat je zijn volgende dag kan nakijken.',
   'jobs.bySystem': 'ImmoBoost-app',
+  'comments.title': 'Opmerkingen ImmoBoost',
+  'comments.intro': 'Alleen ImmoBoost ziet deze, samen met elke stap van het werk ter referentie.',
+  'comments.none': 'Nog niets.',
+  'comments.about': 'Over',
+  'comments.aboutProject': 'Het hele project',
+  'comments.new': 'Nieuwe opmerking',
+  'comments.add': 'Opmerking toevoegen',
 };
 
 const fr: Record<MessageKey, string> = {
@@ -2232,6 +2246,13 @@ const fr: Record<MessageKey, string> = {
   'plan.break': 'Pause',
   'push.introPlanner': 'Recevez une notification quand un placeur clôture sa journée, pour vérifier sa journée suivante.',
   'jobs.bySystem': 'App ImmoBoost',
+  'comments.title': 'Commentaires ImmoBoost',
+  'comments.intro': 'Seul ImmoBoost les voit, avec chaque étape du travail pour référence.',
+  'comments.none': 'Rien pour l’instant.',
+  'comments.about': 'Concerne',
+  'comments.aboutProject': 'Tout le projet',
+  'comments.new': 'Nouveau commentaire',
+  'comments.add': 'Ajouter le commentaire',
 };
 
 export const messages: Record<Locale, Record<MessageKey, string>> = { en, nl, fr };

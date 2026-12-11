@@ -718,3 +718,13 @@ td.minus { color: var(--danger); }
 .event-step { display: flex; flex-direction: column; gap: 0.35rem; position: relative; }
 .event-step::before { content: ''; position: absolute; left: calc(-0.9rem - 6px); top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
 .event-head { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+
+/* ImmoBoost's internal comments, in the full log. */
+.comments-log { display: flex; flex-direction: column; gap: 0.5rem; }
+.log-list { display: flex; flex-direction: column; gap: 0.5rem; }
+.log-entry { padding: 0.5rem 0.75rem; border-radius: 12px; }
+.log-entry p { margin: 0.25rem 0 0; }
+.log-comment { background: var(--info-soft); border: 1px solid var(--info-line); }
+.log-status { background: var(--surface-2); }
+.log-head { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.log-about { font-size: 0.8rem; font-weight: 600; }

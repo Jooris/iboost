@@ -524,3 +524,20 @@ export interface UninvoicedJob {
   price: JobPrice;
   draftInvoiceId?: string | null;
 }
+
+/** One line of a job's or project's log (GET /jobs/:id/log, /projects/:id/log): an internal comment or a status step. */
+export type LogEntry =
+  | { kind: 'COMMENT'; id: string; jobId: string | null; jobTypeId: string | null; authorId: string; authorName: string | null; body: string; createdAt: string }
+  | {
+      kind: 'STATUS';
+      id: string;
+      jobId: string;
+      jobTypeId: string;
+      fromStatusId: string | null;
+      toStatusId: string;
+      changedById: string | null;
+      changedByName: string | null;
+      automatic: boolean;
+      comment: string | null;
+      createdAt: string;
+    };

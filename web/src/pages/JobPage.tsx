@@ -7,6 +7,7 @@ import type { JobDetail, NextStatus } from '../api/types';
 import { useUser } from '../auth/auth-context';
 import { isOffice } from '../auth/roles';
 import { navigationUrl, wazeUrl } from '../components/map';
+import { CommentsLog } from '../components/CommentsLog';
 import { JobEventLog } from '../components/JobEventLog';
 import { MapView } from '../components/MapView';
 import { PriceBreakdown } from '../components/JobPriceView';
@@ -233,6 +234,13 @@ export function JobPage() {
         <h2>{t('jobs.history')}</h2>
         <JobEventLog job={j} />
       </div>
+
+      {/* ImmoBoost's internal comments on the job, with its full log; not for the immo company. */}
+      {(installer || isOffice(user.role)) && (
+        <div className="job-section">
+          <CommentsLog target={{ kind: 'job', id: j.id }} />
+        </div>
+      )}
 
       <Dialog title={choice ? nameOf(choice) : ''} open={!!choice} onClose={() => setChoice(null)}>
         <form

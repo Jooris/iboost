@@ -174,6 +174,12 @@ can add or remove photos until the job is invoiced. Everyone who sees the job se
 the immo company approves or rejects the work from them. The file type is checked from the
 file's content; photos are private and only served through the app.
 
+**Comments.** ImmoBoost's staff talk about a project or a job in comments (`comments`), which
+the immo company never sees: the office on every project and job, an installer on the jobs
+assigned to them. They are shown in the **full log**: every comment and every status step (who,
+when, remark), oldest first; a project's log covers all its jobs, and a comment on a project may
+be about one of its jobs.
+
 ### Urgency → deadline and price
 
 Each urgency has a rank, a deadline in working days and a price surcharge; a company can have its

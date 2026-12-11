@@ -680,6 +680,7 @@ erDiagram
 
 | Table | What it holds |
 | --- | --- |
+| `comments` | ImmoBoost's internal comments on a project (`job_id` null) or one of its jobs: author, text, when. Never shown to the immo company. |
 | `day_plans` | One installer, one van, one day: status draft → published → under way → done. `warnings`: the problems the planner accepted at the last change by hand (codes in [domain.md](domain.md#changing-plans-by-hand)); `changed_at`: last change by hand while published; `installer_seen_at`: when the installer last confirmed seeing the plan (changes after it are flagged in the app); `breaks`: breaks after a visit (each a `BREAK` stop); `closed_at`/`closed_by_id`: the installer closed the working day. |
 | `planning_changes` | What an installer took into or out of their own day, or left open when closing it (`NOT_COMPLETED`, `TAKEN_FROM_BACKLOG`, `REMOVED_BY_INSTALLER`), with their remark, until the planner marks it reviewed. |
 | `day_plan_changes` | What a change by hand did to a published plan, per stop: added, removed, or rescheduled (other time or order), with arrival and place before and after. Installer and date are kept when the plan itself is removed. For the installer's notification. |

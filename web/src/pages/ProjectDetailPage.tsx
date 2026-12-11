@@ -5,7 +5,8 @@ import { api } from '../api/client';
 import { useConfig } from '../api/config';
 import type { Advertisement, InstallationMethod, Item, JobDetail, NextStatus, ProjectDetail, ProjectJob } from '../api/types';
 import { useUser } from '../auth/auth-context';
-import { isImmo } from '../auth/roles';
+import { isImmo, isOffice } from '../auth/roles';
+import { CommentsLog } from '../components/CommentsLog';
 import { PriceTag } from '../components/JobPriceView';
 import { JobEventLog } from '../components/JobEventLog';
 import { MapView } from '../components/MapView';
@@ -176,6 +177,14 @@ export function ProjectDetailPage() {
           )}
 
           <History project={p} adTitle={(adId) => adTitle(p.advertisements.find((a) => a.id === adId))} />
+
+          {/* ImmoBoost's own conversation about the project and its jobs; the immo company never sees it. */}
+          {isOffice(user.role) && (
+            <CommentsLog
+              target={{ kind: 'project', id: p.id }}
+              jobs={p.jobs.map((j) => ({ id: j.id, name: `${label(config.row('job-types', j.typeId)?.label)} · ${adTitle(p.advertisements.find((a) => a.id === j.advertisementId))}` }))}
+            />
+          )}
         </div>
 
         <div className="stack">

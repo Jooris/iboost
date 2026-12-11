@@ -622,6 +622,28 @@ export const jobPhotos = pgTable(
   (t) => [index('job_photos_job_idx').on(t.jobId)],
 );
 
+/**
+ * ImmoBoost's internal comments on a project or one of its jobs (job_id set). Only ImmoBoost
+ * staff read and write them; the immo company never sees them.
+ */
+export const comments = pgTable(
+  'comments',
+  {
+    id: id(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id),
+    /** Set: about this job of the project. */
+    jobId: uuid('job_id').references(() => jobs.id, { onDelete: 'cascade' }),
+    authorId: uuid('author_id')
+      .notNull()
+      .references(() => users.id),
+    body: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('comments_project_idx').on(t.projectId, t.createdAt), index('comments_job_idx').on(t.jobId, t.createdAt)],
+);
+
 // ---------------------------------------------------------------- vans, installers, schedules
 
 export const warehouses = pgTable('warehouses', {
