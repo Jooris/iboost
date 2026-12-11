@@ -9,9 +9,20 @@ export interface User {
   email: string;
   firstName: string;
   lastName: string;
+  /** Own phone number, for the call buttons of colleagues and customers. */
+  phone?: string | null;
   role: Role;
   locale: Locale;
   immoCompanyId: string | null;
+}
+
+/** Someone this user can call about a job or project. */
+export interface Contact {
+  role: 'REQUESTER' | 'AGENT' | 'INSTALLER' | 'PLANNER';
+  userId: string;
+  name: string;
+  phone: string;
+  jobId: string | null;
 }
 
 /** A row of a configurable list (types, statuses, urgencies, …). */
@@ -104,6 +115,8 @@ export interface ProjectJob {
 export interface ProjectDetail extends Project {
   advertisements: Advertisement[];
   jobs: ProjectJob[];
+  /** Who this user can call about the project. */
+  contacts?: Contact[];
 }
 
 export interface Page<T> {
@@ -139,6 +152,8 @@ export interface JobDetail extends Job {
   /** Status changes, oldest first: who made each (null: the app itself), when, and the remark. */
   history: { id: string; fromStatusId: string | null; toStatusId: string; changedById: string | null; changedByName?: string | null; automatic: boolean; comment: string | null; createdAt: string }[];
   price?: JobPrice | null;
+  /** Who this user can call about the job. */
+  contacts?: Contact[];
 }
 
 export interface NextStatus {

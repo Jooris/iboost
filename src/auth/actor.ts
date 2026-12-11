@@ -7,6 +7,8 @@ export interface Actor {
   email: string;
   firstName: string;
   lastName: string;
+  /** To be reached by colleagues and customers (call buttons). */
+  phone?: string | null;
   role: UserRole;
   locale: (typeof locale.enumValues)[number];
   /** Set for immo company users: they only see their own company's data. */

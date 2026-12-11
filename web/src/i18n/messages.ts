@@ -749,6 +749,16 @@ const en = {
   'comments.aboutProject': 'The whole project',
   'comments.new': 'New comment',
   'comments.add': 'Add comment',
+  'contacts.title': 'Call',
+  'contacts.call': 'Call {name}',
+  'contacts.role.REQUESTER': 'requested this work',
+  'contacts.role.AGENT': 'agent for this project',
+  'contacts.role.INSTALLER': 'installer',
+  'contacts.role.PLANNER': 'ImmoBoost planning',
+  'contacts.myPhone': 'My phone number',
+  'contacts.addPhone': 'Add your phone number',
+  'contacts.myPhoneHint': 'Customers and colleagues can call you about the work you plan or do.',
+  'contacts.myPhoneHintImmo': 'ImmoBoost can call you about the work you request.',
 };
 
 export type MessageKey = keyof typeof en;
@@ -1502,6 +1512,16 @@ const nl: Record<MessageKey, string> = {
   'comments.aboutProject': 'Het hele project',
   'comments.new': 'Nieuwe opmerking',
   'comments.add': 'Opmerking toevoegen',
+  'contacts.title': 'Bellen',
+  'contacts.call': 'Bel {name}',
+  'contacts.role.REQUESTER': 'vroeg dit werk aan',
+  'contacts.role.AGENT': 'makelaar van dit project',
+  'contacts.role.INSTALLER': 'plaatser',
+  'contacts.role.PLANNER': 'planning ImmoBoost',
+  'contacts.myPhone': 'Mijn telefoonnummer',
+  'contacts.addPhone': 'Voeg je telefoonnummer toe',
+  'contacts.myPhoneHint': 'Klanten en collega’s kunnen je bellen over het werk dat je plant of doet.',
+  'contacts.myPhoneHintImmo': 'ImmoBoost kan je bellen over het werk dat je aanvraagt.',
 };
 
 const fr: Record<MessageKey, string> = {
@@ -2253,6 +2273,16 @@ const fr: Record<MessageKey, string> = {
   'comments.aboutProject': 'Tout le projet',
   'comments.new': 'Nouveau commentaire',
   'comments.add': 'Ajouter le commentaire',
+  'contacts.title': 'Appeler',
+  'contacts.call': 'Appeler {name}',
+  'contacts.role.REQUESTER': 'a demandé ce travail',
+  'contacts.role.AGENT': 'agent de ce projet',
+  'contacts.role.INSTALLER': 'placeur',
+  'contacts.role.PLANNER': 'planning ImmoBoost',
+  'contacts.myPhone': 'Mon numéro de téléphone',
+  'contacts.addPhone': 'Ajoutez votre numéro',
+  'contacts.myPhoneHint': 'Les clients et collègues peuvent vous appeler pour le travail que vous planifiez ou faites.',
+  'contacts.myPhoneHintImmo': 'ImmoBoost peut vous appeler pour le travail que vous demandez.',
 };
 
 export const messages: Record<Locale, Record<MessageKey, string>> = { en, nl, fr };

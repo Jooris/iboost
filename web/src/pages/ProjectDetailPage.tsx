@@ -7,6 +7,7 @@ import type { Advertisement, InstallationMethod, Item, JobDetail, NextStatus, Pr
 import { useUser } from '../auth/auth-context';
 import { isImmo, isOffice } from '../auth/roles';
 import { CommentsLog } from '../components/CommentsLog';
+import { CallButtons } from '../components/Contacts';
 import { PriceTag } from '../components/JobPriceView';
 import { JobEventLog } from '../components/JobEventLog';
 import { MapView } from '../components/MapView';
@@ -97,6 +98,7 @@ export function ProjectDetailPage() {
         )}
       </div>
 
+      <CallButtons contacts={p.contacts} />
       {p.phase === 'CLOSING' && <p className="alert alert-info">{t('detail.closing')}</p>}
 
       <div className="detail-columns">

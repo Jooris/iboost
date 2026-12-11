@@ -3,6 +3,7 @@ import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, arrayContains, asc, eq, inArray, lte, sql, type SQL } from 'drizzle-orm';
 import { isImmoUser, type Actor } from '../auth/actor.js';
 import { withLatLng } from '../common/geo.js';
+import { contactsFor } from '../contacts/contacts.js';
 import type { Database } from '../db/database.js';
 import {
   advertisements,
@@ -145,6 +146,7 @@ export class JobsService {
         .orderBy(asc(jobStatusHistory.createdAt)),
       seesPrices(actor) ? this.pricing.priceJob(id) : null,
     ]);
+    const contacts = await contactsFor(this.db, actor, { projectId: job.projectId, jobIds: [id], focus: 'job' });
     return {
       ...present(job),
       items: lines,
@@ -152,6 +154,8 @@ export class JobsService {
       history,
       /** What the job costs the immo company excl. VAT; null for installers. */
       price,
+      /** Who this user can call about the job (see contactsFor). */
+      contacts,
     };
   }
 

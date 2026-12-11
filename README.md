@@ -169,6 +169,7 @@ marked public. Errors: 400 invalid input, 401 not signed in, 403 role not allowe
 | `GET /planning/changes?all=`, `POST /planning/changes/:id/reviewed` | planner, admin | work installers left open, took in or took out, with the day to review |
 | `GET /jobs/:id/log`, `POST /jobs/:id/comments` `{ body }` | planner, admin; installer (own jobs) | ImmoBoost's internal comments on a job, in its full log with every status step |
 | `GET /projects/:id/log`, `POST /projects/:id/comments` `{ body, jobId? }` | planner, admin | the same for a project and all its jobs; a comment may be about one job |
+| `PATCH /users/me` `{ phone?, locale? }` | signed in | everyone keeps their own phone number |
 | `GET /push/public-key` | signed in | VAPID public key, `null` without push on the server |
 | `POST /push/subscriptions` (a `PushSubscription`), `DELETE /push/subscriptions` `{ endpoint }` | signed in (own devices) | turn push notifications on or off for this browser; someone else's: 404 |
 | `GET /price-list`, `POST /price-list`, `PATCH /price-list/:id`, `DELETE /price-list/:id` | admin | prices in euro cents excl. VAT; `immoCompanyId: null` is the default |
@@ -176,5 +177,10 @@ marked public. Errors: 400 invalid input, 401 not signed in, 403 role not allowe
 | `GET /invoices/uninvoiced?immoCompanyId=` | admin; immo users (own company) | approved jobs on no issued invoice yet, with their price (admins also see which draft they are on) |
 | `POST /invoices` `{ immoCompanyId, jobIds }`, `POST /invoices/:id/jobs` `{ jobIds }`, `DELETE /invoices/:id/jobs/:jobId`, `DELETE /invoices/:id` | admin | make and change a draft; 409 for a job of another company, not approved or already on an invoice |
 | `POST /invoices/:id/issue`, `POST /invoices/:id/paid` | admin | issuing numbers the invoice and moves its jobs to *Closed (invoiced)* |
+
+Phone numbers: every user sets their own (the 📞 line under their name in the menu). The job and
+project pages carry call buttons (`contacts` in `GET /jobs/:id` and `GET /projects/:id`): ImmoBoost
+staff call who requested the work and the project's agent; the customer calls the installer
+assigned to the work and the planner who planned it (or else a planner). Only people with a number.
 
 The customer sees prices on their jobs (project page, job page, approvals) and a *Facturen* page with what is still to be invoiced and their invoices.

@@ -8,6 +8,7 @@ import { useUser } from '../auth/auth-context';
 import { isOffice } from '../auth/roles';
 import { navigationUrl, wazeUrl } from '../components/map';
 import { CommentsLog } from '../components/CommentsLog';
+import { CallButtons } from '../components/Contacts';
 import { JobEventLog } from '../components/JobEventLog';
 import { MapView } from '../components/MapView';
 import { PriceBreakdown } from '../components/JobPriceView';
@@ -127,6 +128,7 @@ export function JobPage() {
             </a>
           </div>
         )}
+        <CallButtons contacts={j.contacts} />
       </header>
 
       <div className="job-section">
