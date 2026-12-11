@@ -37,6 +37,7 @@ export async function writeRoute(tx: Tx, route: RouteToWrite): Promise<string[]>
       type: stop.type,
       projectId: stop.projectId ?? null,
       warehouseId: stop.warehouseId ?? null,
+      breakId: stop.breakId ?? null,
       plannedArrival: at(stop.arrival),
       plannedDeparture: at(stop.departure),
       driveSecondsFromPrevious: Math.round(stop.driveSeconds),

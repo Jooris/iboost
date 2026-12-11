@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../api/client';
 import { useConfig } from '../api/config';
-import type { DayPlan, DayPlanChangeNotice, PlanStop } from '../api/types';
+import type { DayPlan, DayPlanChangeNotice, DaySuggestion, PlanEditResult, PlanEditWarning, PlanStop } from '../api/types';
 import { loadLine } from '../components/plan';
 import { changeLine, hasUnseenChanges, KEEP_FRESH, useUnseenPlans } from '../components/plan-changes';
+import { useWarningLines } from '../components/plan-edits';
 import { PushCard } from '../components/PushCard';
-import { Button, Empty, ErrorMessage, Loading, StatusBadge } from '../components/ui';
+import { Button, Dialog, Empty, ErrorMessage, Field, Loading, StatusBadge } from '../components/ui';
 import { addDays, today } from '../dates';
 import { formatAddress } from '../format';
 import { useI18n } from '../i18n/i18n-context';
@@ -31,6 +33,11 @@ export function MyDayPage() {
   const plan = plans.data?.find((p) => p.status !== 'DRAFT');
   const jobCount = plan?.stops.reduce((n, s) => n + s.jobs.length, 0) ?? 0;
   const otherDays = useUnseenPlans(true).filter((p) => p.date !== day);
+  const [editing, setEditing] = useState(false);
+  // The installer changes their own published day from today on, and closes it from that day on.
+  const open = !!plan && (plan.status === 'PUBLISHED' || plan.status === 'IN_PROGRESS');
+  const editable = open && day >= today();
+  const closable = open && day <= today();
 
   return (
     <section className="my-day">
@@ -71,7 +78,9 @@ export function MyDayPage() {
           <p className="muted small my-day-summary">
             {plan.licensePlate} · {t('plan.summary', { jobs: jobCount, min: Math.round((plan.totalDriveSeconds ?? 0) / 60), km: Math.round((plan.totalDistanceMeters ?? 0) / 1000) })}
           </p>
-          <DayCards plan={plan} />
+          {plan.status === 'DONE' && <ClosedNotice plan={plan} />}
+          {(editable || closable) && <DayToolbar plan={plan} editable={editable} closable={closable} editing={editing && editable} onEditing={setEditing} />}
+          <DayCards plan={plan} editing={editing && editable} />
         </>
       )}
     </section>
@@ -111,10 +120,253 @@ function ChangedNotice({ plan }: { plan: DayPlan }) {
 const tagsOf = (changes: DayPlanChangeNotice[] = []) =>
   new Map(changes.flatMap((c) => (c.routeStopId && c.kind !== 'STOP_REMOVED' ? [[c.routeStopId, c.kind === 'STOP_ADDED' ? ('new' as const) : ('changed' as const)]] : [])));
 
+/** The installer closed this day: when, and that open work went back to the planner. */
+function ClosedNotice({ plan }: { plan: DayPlan }) {
+  const { t, time } = useI18n();
+  return (
+    <div className="alert alert-info" role="status">
+      ✓ {t('myDay.closedAt', { time: plan.closedAt ? time(plan.closedAt) : '' })}
+    </div>
+  );
+}
+
+/** A change to one's own day, as the API takes it. */
+type DayAction =
+  | { kind: 'move'; routeStopId: string; position: number }
+  | { kind: 'take'; jobIds: string[] }
+  | { kind: 'remove'; routeStopId: string }
+  | { kind: 'addBreak'; afterStopId: string | null; minutes: number }
+  | { kind: 'removeBreak'; breakId: string };
+
+/**
+ * Changes to the installer's own day. They are saved straight away (the installer decides); what
+ * goes against the rules (too long a day, a full van) is shown afterwards.
+ */
+function useDayActions(plan: DayPlan) {
+  const queryClient = useQueryClient();
+  const [warnings, setWarnings] = useState<PlanEditWarning[]>([]);
+  const base = `/day-plans/${plan.id}`;
+  const mutation = useMutation({
+    mutationFn: (a: DayAction): Promise<PlanEditResult> => {
+      switch (a.kind) {
+        case 'move':
+          return api.post(`${base}/moves`, { routeStopId: a.routeStopId, position: a.position, force: true });
+        case 'take':
+          return api.post(`${base}/moves`, { jobIds: a.jobIds, force: true });
+        case 'remove':
+          return api.delete(`${base}/stops/${a.routeStopId}`);
+        case 'addBreak':
+          return api.post(`${base}/breaks`, { afterStopId: a.afterStopId, minutes: a.minutes });
+        case 'removeBreak':
+          return api.delete(`${base}/breaks/${a.breakId}`);
+      }
+    },
+    onSuccess: (result) => {
+      setWarnings(result?.warnings ?? []);
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['day-plans'] }),
+        queryClient.invalidateQueries({ queryKey: ['suggestions', plan.id] }),
+      ]);
+    },
+  });
+  return { run: mutation.mutate, busy: mutation.isPending, error: mutation.error, warnings, action: mutation.isPending ? mutation.variables : undefined };
+}
+
+type DayActions = ReturnType<typeof useDayActions>;
+
+/** Above the day: change it (order, take out, breaks), take new work in, close the day. */
+function DayToolbar({ plan, editable, closable, editing, onEditing }: { plan: DayPlan; editable: boolean; closable: boolean; editing: boolean; onEditing: (on: boolean) => void }) {
+  const { t } = useI18n();
+  const [dialog, setDialog] = useState<'pull' | 'close' | null>(null);
+  return (
+    <>
+      <div className="my-day-tools">
+        {editable && (
+          <Button className={editing ? 'active' : ''} aria-pressed={editing} onClick={() => onEditing(!editing)}>
+            ✏️ {editing ? t('myDay.edit.done') : t('myDay.edit')}
+          </Button>
+        )}
+        {editable && <Button onClick={() => setDialog('pull')}>➕ {t('myDay.pull')}</Button>}
+        {closable && (
+          <Button variant="primary" onClick={() => setDialog('close')}>
+            🏁 {t('myDay.close')}
+          </Button>
+        )}
+      </div>
+      {dialog === 'pull' && <PullDialog plan={plan} onClose={() => setDialog(null)} />}
+      {dialog === 'close' && <CloseDialog plan={plan} onClose={() => setDialog(null)} />}
+    </>
+  );
+}
+
+/** Open work near today's route, the most urgent and closest first; "Add" puts it where it fits best. */
+function PullDialog({ plan, onClose }: { plan: DayPlan; onClose: () => void }) {
+  const { t, label, date } = useI18n();
+  const config = useConfig();
+  const suggestions = useQuery({ queryKey: ['suggestions', plan.id], queryFn: () => api.get<DaySuggestion[]>(`/day-plans/${plan.id}/suggestions`) });
+  const actions = useDayActions(plan);
+  const [added, setAdded] = useState<string[]>([]);
+  const lines = useActionWarnings(plan, actions);
+  return (
+    <Dialog title={t('myDay.pull.title')} open onClose={onClose}>
+      <p className="muted small">{t('myDay.pull.intro')}</p>
+      <ErrorMessage error={suggestions.error ?? actions.error} />
+      {lines.length > 0 && (
+        <ul className="alert alert-warning plain">
+          {lines.map((l) => (
+            <li key={l}>⚠ {l}</li>
+          ))}
+        </ul>
+      )}
+      {suggestions.isPending ? (
+        <Loading />
+      ) : (suggestions.data ?? []).length === 0 ? (
+        <Empty>{t('myDay.pull.none')}</Empty>
+      ) : (
+        <ul className="plain suggestions">
+          {suggestions.data!.map((s) => {
+            const late = s.deadline < plan.date;
+            return (
+              <li key={s.projectId} className="suggestion">
+                <div className="suggestion-body">
+                  <strong>{s.jobs.map((j) => label(config.row('job-types', j.typeId)?.label)).join(', ')}</strong>
+                  <span>{formatAddress(s.address)}</span>
+                  <span className="pills">
+                    <span className="pill">📍 {t('myDay.pull.km', { km: s.distanceKm.toFixed(1) })}</span>
+                    <span className={`pill${late ? ' pill-danger' : ''}`}>
+                      {t('jobs.deadline')} {date(s.deadline)}
+                    </span>
+                    <span className="pill">{label(config.row('urgencies', s.jobs[0].urgencyId)?.label)}</span>
+                    <span className="pill">⏱ {t('jobs.minutes', { n: s.estimatedMinutes })}</span>
+                    {s.jobs.some((j) => j.returnedFromDate) && <span className="pill pill-returned">↩ {t('plan.returned')}</span>}
+                  </span>
+                </div>
+                <Button
+                  variant="primary"
+                  disabled={added.includes(s.projectId)}
+                  busy={actions.action?.kind === 'take' && actions.action.jobIds[0] === s.jobs[0].id}
+                  onClick={() => {
+                    setAdded((a) => [...a, s.projectId]);
+                    actions.run({ kind: 'take', jobIds: s.jobs.map((j) => j.id) });
+                  }}
+                >
+                  {added.includes(s.projectId) ? `✓ ${t('myDay.pull.added')}` : t('myDay.pull.add')}
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <div className="actions">
+        <Button onClick={onClose}>{t('common.close')}</Button>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Close the working day: what is still open goes back to the planner, with a remark. */
+function CloseDialog({ plan, onClose }: { plan: DayPlan; onClose: () => void }) {
+  const { t } = useI18n();
+  const queryClient = useQueryClient();
+  const [note, setNote] = useState('');
+  const open = plan.stops.flatMap((s) => s.jobs).filter((j) => j.phase === 'PLANNED' || j.phase === 'IN_PROGRESS');
+  const close = useMutation({
+    mutationFn: () => api.post(`/day-plans/${plan.id}/close`, { note: note.trim() || null }),
+    onSuccess: () => {
+      onClose();
+      return queryClient.invalidateQueries({ queryKey: ['day-plans'] });
+    },
+  });
+  return (
+    <Dialog title={t('myDay.close')} open onClose={onClose}>
+      <form
+        className="stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          close.mutate();
+        }}
+      >
+        <p>{open.length > 0 ? t('myDay.close.open', { n: open.length }) : t('myDay.close.allDone')}</p>
+        {open.length > 0 && (
+          <Field label={t('myDay.close.note')} hint={t('myDay.close.noteHint')}>
+            <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
+          </Field>
+        )}
+        <p className="muted small">{t('myDay.close.planner')}</p>
+        <ErrorMessage error={close.error} />
+        <div className="actions">
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button type="submit" variant="primary" busy={close.isPending}>
+            🏁 {t('myDay.close.confirm')}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** The warnings of the last change, as text. */
+function useActionWarnings(plan: DayPlan, actions: DayActions) {
+  const lines = useWarningLines(
+    () => plan.installerName,
+    (jobId) => {
+      const stop = plan.stops.find((s) => s.jobs.some((j) => j.id === jobId));
+      return stop?.project ? formatAddress(stop.project) : '';
+    },
+  );
+  return actions.warnings.flatMap(lines);
+}
+
+/** Pick how long a break is. */
+function BreakDialog({ onPick, onClose }: { onPick: (minutes: number) => void; onClose: () => void }) {
+  const { t } = useI18n();
+  return (
+    <Dialog title={t('myDay.break.add')} open onClose={onClose}>
+      <div className="break-choices">
+        {[15, 30, 45, 60].map((m) => (
+          <Button key={m} className="big" onClick={() => onPick(m)}>
+            {t('jobs.minutes', { n: m })}
+          </Button>
+        ))}
+      </div>
+    </Dialog>
+  );
+}
+
 /** The stops as cards, in plan order, with the drives in between. Jobs are numbered 1, 2, 3… */
-function DayCards({ plan }: { plan: DayPlan }) {
+function DayCards({ plan, editing = false }: { plan: DayPlan; editing?: boolean }) {
   const { t, label, time } = useI18n();
   const config = useConfig();
+  const actions = useDayActions(plan);
+  const warnings = useActionWarnings(plan, actions);
+  const [breakAfter, setBreakAfter] = useState<string | null | undefined>(undefined);
+  const visits = plan.stops.filter((s) => s.type === 'JOB');
+  // Work under way stays where it is: nothing moves before it.
+  const firstOpen = visits.reduce((n, s, i) => (s.jobs.some((j) => j.phase !== 'PLANNED' && j.phase !== 'REQUESTED') ? i + 1 : n), 0);
+
+  /** Up, down, out, and a break after it: for one visit while changing the day. */
+  const editBar = (stop: PlanStop) => {
+    const i = visits.indexOf(stop);
+    const locked = i < firstOpen;
+    const where = stop.project ? formatAddress(stop.project) : '';
+    return (
+      <li key={`${stop.id}-edit`} className="day-edit-bar">
+        <Button className="small" disabled={locked || i <= firstOpen || actions.busy} aria-label={t('myDay.edit.up', { address: where })} onClick={() => actions.run({ kind: 'move', routeStopId: stop.id, position: i - 1 })}>
+          ↑
+        </Button>
+        <Button className="small" disabled={locked || i === visits.length - 1 || actions.busy} aria-label={t('myDay.edit.down', { address: where })} onClick={() => actions.run({ kind: 'move', routeStopId: stop.id, position: i + 1 })}>
+          ↓
+        </Button>
+        <Button className="small" disabled={actions.busy} onClick={() => setBreakAfter(stop.id)}>
+          ☕ {t('myDay.break.add')}
+        </Button>
+        <Button variant="danger" className="small" disabled={locked || actions.busy} aria-label={t('myDay.edit.remove', { address: where })} onClick={() => actions.run({ kind: 'remove', routeStopId: stop.id })}>
+          ✕ {t('myDay.edit.removeShort')}
+        </Button>
+      </li>
+    );
+  };
+
   const number = new Map(plan.stops.flatMap((s) => s.jobs).map((j, i) => [j.id, i + 1]));
   const tags = tagsOf(plan.unseenChanges);
 
@@ -128,8 +380,47 @@ function DayCards({ plan }: { plan: DayPlan }) {
   };
 
   return (
-    <ol className="day-cards">
+    <>
+      <ErrorMessage error={actions.error} />
+      {warnings.length > 0 && (
+        <ul className="alert alert-warning plain">
+          {warnings.map((l) => (
+            <li key={l}>⚠ {l}</li>
+          ))}
+        </ul>
+      )}
+      {breakAfter !== undefined && (
+        <BreakDialog
+          onClose={() => setBreakAfter(undefined)}
+          onPick={(minutes) => {
+            actions.run({ kind: 'addBreak', afterStopId: breakAfter, minutes });
+            setBreakAfter(undefined);
+          }}
+        />
+      )}
+    <ol className={`day-cards${actions.busy ? ' saving' : ''}`} aria-busy={actions.busy || undefined}>
       {plan.stops.flatMap((stop) => {
+        if (stop.type === 'BREAK') {
+          const minutes = Math.round((Date.parse(stop.plannedDeparture) - Date.parse(stop.plannedArrival)) / 60_000);
+          return [
+            <li key={stop.id} className="day-card break">
+              <span className="day-num" aria-hidden="true">
+                ☕
+              </span>
+              <div className="day-card-body">
+                <span className="muted small">
+                  {time(stop.plannedArrival)} – {time(stop.plannedDeparture)}
+                </span>
+                <strong>{t('myDay.break', { min: minutes })}</strong>
+              </div>
+              {editing && stop.breakId && (
+                <Button className="small" disabled={actions.busy} onClick={() => actions.run({ kind: 'removeBreak', breakId: stop.breakId! })}>
+                  ✕ {t('myDay.edit.removeShort')}
+                </Button>
+              )}
+            </li>,
+          ];
+        }
         if (stop.type === 'START' || stop.type === 'END') {
           return [
             drive(stop),
@@ -192,8 +483,10 @@ function DayCards({ plan }: { plan: DayPlan }) {
               </li>
             );
           }),
+          editing ? editBar(stop) : null,
         ];
       })}
     </ol>
+    </>
   );
 }

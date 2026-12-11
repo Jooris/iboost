@@ -5,8 +5,18 @@ import type { Actor } from '../auth/actor.js';
 import { uuidSchema } from '../config/config.schemas.js';
 import { DayPlansService } from './day-plans.service.js';
 import { InstallerScheduleService } from './installer-schedule.service.js';
+import { MyDayService } from './my-day.service.js';
+import { PlanningChangesService } from './planning-changes.service.js';
 import {
   absenceSchema,
+  addBreakSchema,
+  closeDaySchema,
+  listPlanningChangesSchema,
+  ownDayMoveSchema,
+  type AddBreak,
+  type CloseDay,
+  type ListPlanningChanges,
+  type OwnDayMove,
   listAbsencesSchema,
   listDayPlansSchema,
   planningMoveSchema,
@@ -30,6 +40,8 @@ export class PlanningController {
     private readonly planning: PlanningService,
     private readonly dayPlans: DayPlansService,
     private readonly edits: PlanEditsService,
+    private readonly myDay: MyDayService,
+    private readonly changes: PlanningChangesService,
   ) {}
 
   /** Plans open jobs into draft day plans for the period (replacing earlier drafts). */
@@ -81,6 +93,73 @@ export class PlanningController {
   @HttpCode(200)
   seen(@CurrentUser() actor: Actor, @Param('id', { schema: uuidSchema }) id: string) {
     return this.dayPlans.markSeen(actor, id);
+  }
+
+  /** Open work near the day's route, most urgent and closest first, with where each fits best. */
+  @Get('day-plans/:id/suggestions')
+  @Can(PlanningPolicy, 'ownDay')
+  suggestions(@CurrentUser() actor: Actor, @Param('id', { schema: uuidSchema }) id: string) {
+    return this.myDay.suggestions(actor, id);
+  }
+
+  /** The installer changes their own day: a visit to another place, or open work taken in. 409 with warnings unless `force`. */
+  @Post('day-plans/:id/moves')
+  @Can(PlanningPolicy, 'ownDay')
+  @HttpCode(200)
+  ownDayMove(@CurrentUser() actor: Actor, @Param('id', { schema: uuidSchema }) id: string, @Body({ schema: ownDayMoveSchema }) body: OwnDayMove) {
+    return this.myDay.move(actor, id, body);
+  }
+
+  /** The installer takes a visit out of their own day: its work is to be planned again. */
+  @Delete('day-plans/:id/stops/:routeStopId')
+  @Can(PlanningPolicy, 'ownDay')
+  @HttpCode(200)
+  ownDayUnplan(
+    @CurrentUser() actor: Actor,
+    @Param('id', { schema: uuidSchema }) id: string,
+    @Param('routeStopId', { schema: uuidSchema }) routeStopId: string,
+  ) {
+    return this.myDay.unplan(actor, id, routeStopId);
+  }
+
+  @Post('day-plans/:id/breaks')
+  @Can(PlanningPolicy, 'ownDay')
+  @HttpCode(200)
+  addBreak(@CurrentUser() actor: Actor, @Param('id', { schema: uuidSchema }) id: string, @Body({ schema: addBreakSchema }) body: AddBreak) {
+    return this.myDay.addBreak(actor, id, body);
+  }
+
+  @Delete('day-plans/:id/breaks/:breakId')
+  @Can(PlanningPolicy, 'ownDay')
+  @HttpCode(200)
+  removeBreak(
+    @CurrentUser() actor: Actor,
+    @Param('id', { schema: uuidSchema }) id: string,
+    @Param('breakId', { schema: uuidSchema }) breakId: string,
+  ) {
+    return this.myDay.removeBreak(actor, id, breakId);
+  }
+
+  /** The installer closes their working day; open work goes back to be planned and the planner is told. */
+  @Post('day-plans/:id/close')
+  @Can(PlanningPolicy, 'ownDay')
+  @HttpCode(200)
+  close(@CurrentUser() actor: Actor, @Param('id', { schema: uuidSchema }) id: string, @Body({ schema: closeDaySchema }) body: CloseDay) {
+    return this.myDay.close(actor, id, body);
+  }
+
+  /** What installers changed in their days or left open, for the planner to review. */
+  @Get('planning/changes')
+  @Can(PlanningPolicy, 'plan')
+  listChanges(@Query({ schema: listPlanningChangesSchema }) query: ListPlanningChanges) {
+    return this.changes.list(query);
+  }
+
+  @Post('planning/changes/:id/reviewed')
+  @Can(PlanningPolicy, 'plan')
+  @HttpCode(204)
+  reviewed(@CurrentUser() actor: Actor, @Param('id', { schema: uuidSchema }) id: string) {
+    return this.changes.markReviewed(actor, id);
   }
 
   @Post('day-plans/:id/publish')

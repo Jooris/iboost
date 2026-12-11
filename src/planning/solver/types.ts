@@ -75,13 +75,15 @@ export interface SolverInput {
   seed?: number;
 }
 
-export type StopType = 'START' | 'JOB' | 'WAREHOUSE' | 'END';
+export type StopType = 'START' | 'JOB' | 'WAREHOUSE' | 'END' | 'BREAK';
 
 export interface PlannedStop {
   type: StopType;
   point: number;
   projectId?: string;
   warehouseId?: string;
+  /** For a BREAK stop: which break of the day plan. */
+  breakId?: string;
   jobIds: string[];
   /** Seconds after local midnight. */
   arrival: number;
