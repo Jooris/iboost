@@ -391,6 +391,7 @@ erDiagram
         uuid requested_by_id FK "to users"
         uuid assigned_installer_id FK "to users, optional"
         date planned_date "optional"
+        date returned_from_date "optional"
         uuid invoice_line_id FK "to invoice_lines, optional"
         timestamptz created_at
         timestamptz updated_at
@@ -602,6 +603,7 @@ erDiagram
     route_stops ||--o{ route_stop_loads : route_stop_id
     day_plans ||--o{ route_stops : day_plan_id
     day_plans |o--o{ day_plan_changes : day_plan_id
+    day_plans |o--o{ planning_changes : day_plan_id
     day_plans {
         uuid id PK
         uuid installer_id FK "to users"
@@ -613,8 +615,25 @@ erDiagram
         jsonb warnings
         timestamptz changed_at "optional"
         timestamptz installer_seen_at "optional"
+        jsonb breaks
+        timestamptz closed_at "optional"
+        uuid closed_by_id FK "to users, optional"
         timestamptz created_at
         timestamptz updated_at
+    }
+    planning_changes {
+        uuid id PK
+        planning_change_kind kind
+        uuid installer_id FK "to users"
+        date date
+        uuid day_plan_id FK "optional, set null"
+        uuid project_id FK "to projects, optional"
+        uuid_list job_ids
+        text note "optional"
+        uuid created_by_id FK "to users, optional"
+        timestamptz created_at
+        timestamptz reviewed_at "optional"
+        uuid reviewed_by_id FK "to users, optional"
     }
     day_plan_changes {
         uuid id PK
@@ -644,6 +663,7 @@ erDiagram
         integer drive_seconds_from_previous
         integer distance_meters_from_previous
         timestamptz arrived_at "optional"
+        uuid break_id "optional"
         timestamptz departed_at "optional"
     }
     route_stop_jobs {
@@ -660,9 +680,10 @@ erDiagram
 
 | Table | What it holds |
 | --- | --- |
-| `day_plans` | One installer, one van, one day: status draft → published → under way → done. `warnings`: the problems the planner accepted at the last change by hand (codes in [domain.md](domain.md#changing-plans-by-hand)); `changed_at`: last change by hand while published; `installer_seen_at`: when the installer last confirmed seeing the plan (changes after it are flagged in the app). |
+| `day_plans` | One installer, one van, one day: status draft → published → under way → done. `warnings`: the problems the planner accepted at the last change by hand (codes in [domain.md](domain.md#changing-plans-by-hand)); `changed_at`: last change by hand while published; `installer_seen_at`: when the installer last confirmed seeing the plan (changes after it are flagged in the app); `breaks`: breaks after a visit (each a `BREAK` stop); `closed_at`/`closed_by_id`: the installer closed the working day. |
+| `planning_changes` | What an installer took into or out of their own day, or left open when closing it (`NOT_COMPLETED`, `TAKEN_FROM_BACKLOG`, `REMOVED_BY_INSTALLER`), with their remark, until the planner marks it reviewed. |
 | `day_plan_changes` | What a change by hand did to a published plan, per stop: added, removed, or rescheduled (other time or order), with arrival and place before and after. Installer and date are kept when the plan itself is removed. For the installer's notification. |
-| `route_stops` | The stops in order: start, project, warehouse, end, with planned times and driving from the stop before. |
+| `route_stops` | The stops in order: start, project, warehouse, break, end, with planned times and driving from the stop before. |
 | `route_stop_jobs` | The jobs done at a project stop, in order. |
 | `route_stop_loads` | What to load (positive) or unload (negative) at a warehouse stop. |
 

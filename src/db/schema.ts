@@ -59,9 +59,11 @@ export const itemKind = pgEnum('item_kind', ['MATERIAL', 'TOOL']);
 export const materialDirection = pgEnum('material_direction', ['OUT', 'IN']);
 export const stockLocationType = pgEnum('stock_location_type', ['WAREHOUSE', 'VAN', 'SITE']);
 export const dayPlanStatus = pgEnum('day_plan_status', ['DRAFT', 'PUBLISHED', 'IN_PROGRESS', 'DONE']);
-export const routeStopType = pgEnum('route_stop_type', ['START', 'JOB', 'WAREHOUSE', 'END']);
+export const routeStopType = pgEnum('route_stop_type', ['START', 'JOB', 'WAREHOUSE', 'END', 'BREAK']);
 /** What a change by hand did to a published day plan, for the installer's notification. */
 export const dayPlanChangeKind = pgEnum('day_plan_change_kind', ['STOP_ADDED', 'STOP_REMOVED', 'STOP_RESCHEDULED']);
+/** What an installer's own change did to their day, for the planner's "planning changes" list. */
+export const planningChangeKind = pgEnum('planning_change_kind', ['NOT_COMPLETED', 'TAKEN_FROM_BACKLOG', 'REMOVED_BY_INSTALLER']);
 export const invoiceStatus = pgEnum('invoice_status', ['DRAFT', 'ISSUED', 'PAID', 'CANCELLED']);
 /** How a device gets notifications: Web Push from the browser; native app tokens (FCM, APNs) later. */
 export const pushSubscriptionKind = pgEnum('push_subscription_kind', ['webpush']);
@@ -77,6 +79,9 @@ export type DayPlanWarning =
   | { code: 'ABSENT' }
   | { code: 'HOLIDAY' }
   | { code: 'DEADLINE'; jobId: string; deadline: string; daysLate: number };
+
+/** A break in a day plan, after a job stop (null = before the first one). */
+export type DayPlanBreak = { id: string; afterStopId: string | null; minutes: number };
 
 // ---------------------------------------------------------------- shared columns
 
@@ -542,6 +547,11 @@ export const jobs = pgTable(
       .references(() => users.id),
     assignedInstallerId: uuid('assigned_installer_id').references(() => users.id),
     plannedDate: date('planned_date', { mode: 'string' }),
+    /**
+     * Set when the job was still open as the installer closed their day (or they took it out of
+     * their day): the planned date it came back from. Cleared when it is planned again.
+     */
+    returnedFromDate: date('returned_from_date', { mode: 'string' }),
     invoiceLineId: uuid('invoice_line_id').references((): AnyPgColumn => invoiceLines.id),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -759,6 +769,11 @@ export const dayPlans = pgTable(
     changedAt: timestamp('changed_at', { withTimezone: true }),
     /** When the installer last confirmed they saw the plan; changes after this are still to see. */
     installerSeenAt: timestamp('installer_seen_at', { withTimezone: true }),
+    /** Breaks the installer or planner added; each is a BREAK stop in the route. */
+    breaks: jsonb().$type<DayPlanBreak[]>().notNull().default([]),
+    /** The installer closed the working day (status DONE); open work went back to be planned. */
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    closedById: uuid('closed_by_id').references(() => users.id),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -795,6 +810,33 @@ export const dayPlanChanges = pgTable(
   (t) => [index('day_plan_changes_installer_idx').on(t.installerId, t.date), index('day_plan_changes_plan_idx').on(t.dayPlanId, t.createdAt)],
 );
 
+/**
+ * Changes the installer made to their own day (work taken from the backlog, taken out) and work
+ * left open when they closed the day: the planner reviews them and the plans they affect.
+ */
+export const planningChanges = pgTable(
+  'planning_changes',
+  {
+    id: id(),
+    kind: planningChangeKind().notNull(),
+    installerId: uuid('installer_id')
+      .notNull()
+      .references(() => users.id),
+    /** The day the change was made to. */
+    date: date({ mode: 'string' }).notNull(),
+    dayPlanId: uuid('day_plan_id').references(() => dayPlans.id, { onDelete: 'set null' }),
+    projectId: uuid('project_id').references(() => projects.id),
+    jobIds: uuid('job_ids').array().notNull(),
+    /** The installer's remark (e.g. why the work stayed open). */
+    note: text(),
+    createdById: uuid('created_by_id').references(() => users.id),
+    createdAt: createdAt(),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    reviewedById: uuid('reviewed_by_id').references(() => users.id),
+  },
+  (t) => [index('planning_changes_open_idx').on(t.reviewedAt, t.createdAt)],
+);
+
 export const routeStops = pgTable(
   'route_stops',
   {
@@ -812,6 +854,8 @@ export const routeStops = pgTable(
     driveSecondsFromPrevious: integer('drive_seconds_from_previous').notNull().default(0),
     distanceMetersFromPrevious: integer('distance_meters_from_previous').notNull().default(0),
     arrivedAt: timestamp('arrived_at', { withTimezone: true }),
+    /** For BREAK stops: the break in day_plans.breaks. */
+    breakId: uuid('break_id'),
     departedAt: timestamp('departed_at', { withTimezone: true }),
   },
   (t) => [uniqueIndex('route_stops_plan_seq_uq').on(t.dayPlanId, t.sequence)],

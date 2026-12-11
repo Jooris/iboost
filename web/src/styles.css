@@ -681,3 +681,34 @@ td.minus { color: var(--danger); }
 .invoice-list > li { padding: 0; margin-bottom: 0.6rem; }
 .invoice-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; width: 100%; padding: 0.8rem 1rem; text-align: left; }
 .invoice-head .price { margin-left: auto; }
+
+/* Work that came back from an installer's day (not done, or taken out): its own colour in "To plan". */
+.job-card.returned { background: var(--info-soft); border-left-color: var(--info); }
+.pill-returned { color: var(--info); background: var(--info-soft); font-weight: 600; }
+.pill-danger { color: var(--danger); background: var(--danger-soft); }
+
+/* A break in a day plan. */
+.tl-break { background: var(--surface-2); color: var(--muted); border-left-color: var(--line-strong); border-style: dotted; font-size: 0.8rem; }
+.tl-draft .tl-blk.tl-break { border-style: dotted; }
+
+/* The planner's planning changes. */
+.planning-change-list { display: flex; flex-direction: column; gap: 0.5rem; }
+.planning-change { display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.6rem 0.75rem; border-radius: 12px; background: var(--surface-2); border-left: 4px solid var(--line-strong); }
+.planning-change.kind-not_completed { border-left-color: var(--warning); }
+.planning-change.kind-taken_from_backlog { border-left-color: var(--info); }
+.planning-change.kind-removed_by_installer { border-left-color: var(--info); }
+.planning-change-icon { font-size: 1.2rem; width: 1.5rem; text-align: center; flex: none; }
+.planning-change-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.planning-change-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; justify-content: flex-end; }
+
+/* The installer changing their own day. */
+.my-day-tools { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center; }
+.my-day-tools .btn.active { background: var(--accent); color: var(--accent-text, #000); }
+.day-cards.saving { opacity: 0.7; cursor: progress; }
+.day-card.break { display: flex; gap: 0.85rem; align-items: center; padding: 0.6rem 0.85rem; background: var(--surface-2); border-style: dashed; }
+.day-edit-bar { display: flex; gap: 0.4rem; flex-wrap: wrap; justify-content: flex-end; margin-top: -0.25rem; }
+.day-edit-bar .btn { min-width: 2.75rem; min-height: 2.5rem; }
+.suggestions { display: flex; flex-direction: column; gap: 0.5rem; max-height: 60vh; overflow-y: auto; }
+.suggestion { display: flex; gap: 0.75rem; align-items: center; padding: 0.6rem 0.75rem; background: var(--surface-2); border-radius: 12px; }
+.suggestion-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.break-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }

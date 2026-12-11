@@ -86,8 +86,8 @@ see [docs/deploy-home.md](docs/deploy-home.md).
 | Who | Screens |
 | --- | --- |
 | Immo agents / admins | projects (search, new with a pin on the map), project detail: advertising, requests, removal, sold/rented, closing; job review with photos (approve / reject) |
-| Planner, admin | planning board (plan a period, review drafts on the map, publish), jobs by deadline, any job |
-| Installer | my day (stops, loading list, navigation links), job: start, take photos, finish |
+| Planner, admin | planning board (plan a period, review drafts on the map, publish; planning changes from installers), jobs by deadline, any job |
+| Installer | my day (stops, loading list, navigation links; change the order, take work in or out, breaks, close the day), job: start, take photos, finish |
 
 Administration (`/admin`), per role:
 
@@ -162,6 +162,11 @@ marked public. Errors: 400 invalid input, 401 not signed in, 403 role not allowe
 | `POST /planning/runs` `{ from, to, installerIds? }` | planner, admin | plans open jobs into draft day plans (replaces the drafts of that period) |
 | `GET /day-plans?from=&to=&installerId=&status=`, `GET /day-plans/:id` | office; installers (own, published) | stops, jobs, loads |
 | `POST /day-plans/:id/publish`, `POST /day-plans/:id/unpublish`, `DELETE /day-plans/:id` | planner, admin | publishing moves the jobs to *Planned* |
+| `GET /day-plans/:id/suggestions` | installer (own published day), planner, admin | open work near the day's route, most urgent and closest first, with where it fits best |
+| `POST /day-plans/:id/moves` `{ routeStopId, position }` or `{ jobIds, position? }`, `DELETE /day-plans/:id/stops/:stopId` | installer (own published day, from today), planner, admin | change the order, take work in, take a visit out |
+| `POST /day-plans/:id/breaks` `{ afterStopId, minutes }`, `DELETE /day-plans/:id/breaks/:breakId` | installer (own), planner, admin | breaks; the day is driven again |
+| `POST /day-plans/:id/close` `{ note? }` | installer (own), planner, admin | close the working day; open work goes back to be planned, the planners are notified |
+| `GET /planning/changes?all=`, `POST /planning/changes/:id/reviewed` | planner, admin | work installers left open, took in or took out, with the day to review |
 | `GET /push/public-key` | signed in | VAPID public key, `null` without push on the server |
 | `POST /push/subscriptions` (a `PushSubscription`), `DELETE /push/subscriptions` `{ endpoint }` | signed in (own devices) | turn push notifications on or off for this browser; someone else's: 404 |
 | `GET /price-list`, `POST /price-list`, `PATCH /price-list/:id`, `DELETE /price-list/:id` | admin | prices in euro cents excl. VAT; `immoCompanyId: null` is the default |

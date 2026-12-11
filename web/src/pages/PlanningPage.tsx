@@ -1,10 +1,11 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo, useState, type DragEvent, type FormEvent, type HTMLAttributes } from 'react';
-import { Link } from 'react-router';
+import { useCallback, useMemo, useState, type DragEvent, type FormEvent, type HTMLAttributes, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { api } from '../api/client';
 import { useConfig } from '../api/config';
-import type { Absence, AdminUser, CatalogItem, DayPlan, Job, JobDetail, Page, PlanEditWarning, PlanningRunResult, PlanStop, ScheduleRow } from '../api/types';
+import type { Absence, AdminUser, CatalogItem, DayPlan, Job, JobDetail, Page, PlanEditWarning, PlanningChange, PlanningRunResult, PlanStop, ScheduleRow } from '../api/types';
 import { InstallerFilter } from '../components/InstallerFilter';
+import { PushCard } from '../components/PushCard';
 import { availability, useHiddenInstallers, type Availability, type InstallerRow } from '../components/installers';
 import { WarningDialog } from '../components/PlanEdits';
 import { usePlanEdits, useWarningLines } from '../components/plan-edits';
@@ -48,7 +49,10 @@ export function PlanningPage() {
   const { t, date } = useI18n();
   const config = useConfig();
   const queryClient = useQueryClient();
-  const [day, setDay] = useState(today);
+  // A notification can open a day (?date=), with the planning changes in view (?changes=1).
+  const [params] = useSearchParams();
+  const asked = params.get('date');
+  const [day, setDay] = useState(() => (asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : today()));
   const [view, setView] = useState<'day' | 'week'>('day');
   const [selected, setSelected] = useState<{ planId: string; stopId: string } | null>(null);
   const [running, setRunning] = useState(false);
@@ -150,6 +154,12 @@ export function PlanningPage() {
 
   const toPlan = requested.data?.items ?? [];
   const now = today();
+  const changes = useQuery({ queryKey: ['planning-changes'], queryFn: () => api.get<PlanningChange[]>('/planning/changes'), refetchInterval: 120_000, refetchOnWindowFocus: true });
+  /** Opens the day planning a change asks to review, with that installer in view. */
+  const review = (change: PlanningChange) => {
+    openDay(change.review.date);
+    if (hidden.has(change.review.installerId)) setHidden(new Set([...hidden].filter((id) => id !== change.review.installerId)));
+  };
 
   // Changes by hand: drag a stop or a job, or use the side panel. Warnings ask first; "Move anyway" sends force.
   const nameOf = (installerId: string) => roster.find((r) => r.id === installerId)?.name ?? t('plan.installer');
@@ -337,7 +347,11 @@ export function PlanningPage() {
           />
         )}
         <Tile icon="⚠️" label={week ? t('plan.tile.warningsWeek') : t('plan.tile.warnings')} value={warningCount} attention={warningCount > 0} />
+        <Tile icon="🔁" label={t('plan.tile.changes')} value={changes.data?.length ?? 0} attention={(changes.data?.length ?? 0) > 0} />
       </div>
+
+      <PushCard planner />
+      <PlanningChanges changes={changes.data ?? []} error={changes.error} onReview={review} />
 
       {result && <RunResult result={result} jobs={toPlan} onClose={() => setResult(null)} />}
       <ErrorMessage error={act.error} />
@@ -546,7 +560,7 @@ function ToPlan({
             return (
               <li
                 key={j.id}
-                className={`job-card due-${d.kind}${draggingId === j.id ? ' dragging' : ''}`}
+                className={`job-card due-${d.kind}${j.returnedFromDate ? ' returned' : ''}${draggingId === j.id ? ' dragging' : ''}`}
                 draggable
                 title={t('plan.edit.dragJob')}
                 onDragStart={(e) => {
@@ -569,6 +583,11 @@ function ToPlan({
                     <span className="pill">{label(config.row('urgencies', j.urgencyId)?.label)}</span>
                     <span className="pill">⏱ {t('jobs.minutes', { n: j.estimatedMinutes })}</span>
                     {!j.location && <span className="pill pill-warning">{t('jobs.noLocation')}</span>}
+                    {j.returnedFromDate && (
+                      <span className="pill pill-returned" title={t('plan.returnedHint')}>
+                        ↩ {t('plan.returnedFrom', { date: date(j.returnedFromDate) })}
+                      </span>
+                    )}
                   </span>
                   {j.description && <span className="muted">“{j.description}”</span>}
                 </span>
@@ -848,6 +867,63 @@ export function SeenState({ plan }: { plan: DayPlan }) {
     <div className="seen-state">
       <Chip tone="on">{t('plan.seenBy', { name: plan.installerName.split(' ')[0], time: when })}</Chip>
     </div>
+  );
+}
+
+const CHANGE_ICON: Record<PlanningChange['kind'], string> = { NOT_COMPLETED: '⏳', TAKEN_FROM_BACKLOG: '📥', REMOVED_BY_INSTALLER: '↩' };
+
+/**
+ * What installers changed in their own day or left open when closing it. Each change leads to
+ * the day planning to review because of it; "Reviewed" takes it off the list.
+ */
+function PlanningChanges({ changes, error, onReview }: { changes: PlanningChange[]; error: unknown; onReview: (change: PlanningChange) => void }) {
+  const { t, label, date, time } = useI18n();
+  const config = useConfig();
+  const queryClient = useQueryClient();
+  const reviewed = useMutation({
+    mutationFn: (id: string) => api.post(`/planning/changes/${id}/reviewed`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['planning-changes'] }),
+  });
+  if (changes.length === 0 && !error) return null;
+  const short = (d: string) => date(d, { weekday: 'short', day: 'numeric', month: 'numeric' });
+  return (
+    <Card className="planning-changes" title={`🔁 ${t('plan.changes.title')}`} subtitle={t('plan.changes.intro')} actions={<span className="count">{changes.length}</span>}>
+      <ErrorMessage error={error ?? reviewed.error} />
+      <ul className="plain planning-change-list">
+        {changes.map((c) => (
+          <li key={c.id} className={`planning-change kind-${c.kind.toLowerCase()}`}>
+            <span className="planning-change-icon" aria-hidden="true">
+              {CHANGE_ICON[c.kind]}
+            </span>
+            <div className="planning-change-body">
+              <strong>
+                {t(`plan.changes.${c.kind}` as MessageKey, { name: c.installerName, date: short(c.date) })}
+              </strong>
+              <span>
+                {c.jobs.map((j) => (
+                  <Link key={j.id} to={`/jobs/${j.id}`}>
+                    {label(config.row('job-types', j.typeId)?.label)}
+                  </Link>
+                )).reduce<ReactNode[]>((all, link, i) => (i ? [...all, ', ', link] : [link]), [])}
+                {c.project && ` · ${formatAddress(c.project)}`}
+              </span>
+              {c.note && <span className="muted prewrap">“{c.note}”</span>}
+              <span className="muted small-text">
+                {date(c.createdAt, { day: 'numeric', month: 'short' })} {time(c.createdAt)}
+              </span>
+            </div>
+            <div className="planning-change-actions">
+              <Button variant="primary" className="small" onClick={() => onReview(c)}>
+                📅 {t('plan.changes.review', { date: short(c.review.date) })}
+              </Button>
+              <Button className="small" busy={reviewed.isPending && reviewed.variables === c.id} onClick={() => reviewed.mutate(c.id)}>
+                ✓ {t('plan.changes.reviewed')}
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 

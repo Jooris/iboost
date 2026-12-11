@@ -69,3 +69,35 @@ export const unplanStopSchema = z.strictObject({
     .transform((v) => v === 'true'),
 });
 export type UnplanStop = z.infer<typeof unplanStopSchema>;
+
+const ownDayTarget = {
+  /** 0-based place among the day's visits; left out for work taken in: where it fits best. */
+  position: z.int().min(0).optional(),
+  force: z.boolean().optional(),
+};
+
+/** A change to one's own day: a visit to another place in it, or open work (one project) taken into it. */
+export const ownDayMoveSchema = z.union([
+  z.strictObject({ routeStopId: z.uuid(), ...ownDayTarget, position: z.int().min(0) }),
+  z.strictObject({ jobIds: z.array(z.uuid()).min(1).max(50), ...ownDayTarget }),
+]);
+export type OwnDayMove = z.infer<typeof ownDayMoveSchema>;
+
+export const addBreakSchema = z.strictObject({
+  /** The visit the break comes after; null or left out: at the start of the day. */
+  afterStopId: z.uuid().nullable().optional(),
+  minutes: z.int().min(5).max(240),
+});
+export type AddBreak = z.infer<typeof addBreakSchema>;
+
+export const closeDaySchema = z.strictObject({
+  /** Why work stayed open; kept with each job's history and shown to the planner. */
+  note: z.string().trim().max(1000).nullable().optional(),
+});
+export type CloseDay = z.infer<typeof closeDaySchema>;
+
+export const listPlanningChangesSchema = z.strictObject({
+  /** Also the ones already reviewed (the last 100). */
+  all: z.stringbool().optional(),
+});
+export type ListPlanningChanges = z.infer<typeof listPlanningChangesSchema>;

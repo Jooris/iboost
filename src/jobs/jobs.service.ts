@@ -39,6 +39,7 @@ const jobColumns = {
   description: jobs.description,
   assignedInstallerId: jobs.assignedInstallerId,
   plannedDate: jobs.plannedDate,
+  returnedFromDate: jobs.returnedFromDate,
   advertisementTypeId: advertisements.typeId,
   immoCompanyId: projects.immoCompanyId,
   address: {

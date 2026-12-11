@@ -126,6 +126,8 @@ export interface Job {
   description: string | null;
   assignedInstallerId: string | null;
   plannedDate: string | null;
+  /** Still open when the installer closed (or left) that day; cleared once planned again. */
+  returnedFromDate?: string | null;
   advertisementTypeId: string;
   address: Address;
   location: LatLng | null;
@@ -164,7 +166,9 @@ export interface InstallationMethod {
 export interface PlanStop {
   id: string;
   sequence: number;
-  type: 'START' | 'JOB' | 'WAREHOUSE' | 'END';
+  type: 'START' | 'JOB' | 'WAREHOUSE' | 'END' | 'BREAK';
+  /** For a BREAK stop: the break of the plan it is. */
+  breakId?: string | null;
   plannedArrival: string;
   plannedDeparture: string;
   driveSecondsFromPrevious: number;
@@ -196,7 +200,45 @@ export interface DayPlan {
   installerSeenAt?: string | null;
   /** Changes since then, one per stop; empty when there is nothing new. */
   unseenChanges?: DayPlanChangeNotice[];
+  /** Breaks, each a BREAK stop after the visit it follows (null: at the start). */
+  breaks?: { id: string; afterStopId: string | null; minutes: number }[];
+  /** The installer closed the working day. */
+  closedAt?: string | null;
   stops: PlanStop[];
+}
+
+/** Open work near a day's route (GET /day-plans/:id/suggestions): one project, its open jobs. */
+export interface DaySuggestion {
+  projectId: string;
+  address: Address;
+  location: LatLng;
+  distanceKm: number;
+  deadline: string;
+  urgencyRank: number;
+  estimatedMinutes: number;
+  /** Where it fits best among the day's visits. */
+  position: number;
+  jobs: { id: string; typeId: string; effect: string; deadline: string; estimatedMinutes: number; description: string | null; urgencyId: string; returnedFromDate: string | null }[];
+}
+
+/** What an installer changed in their day or left open, for the planner (GET /planning/changes). */
+export interface PlanningChange {
+  id: string;
+  kind: 'NOT_COMPLETED' | 'TAKEN_FROM_BACKLOG' | 'REMOVED_BY_INSTALLER';
+  installerId: string;
+  installerName: string;
+  date: string;
+  dayPlanId: string | null;
+  projectId: string | null;
+  project: Address | null;
+  jobIds: string[];
+  jobs: { id: string; typeId: string; statusId: string; phase: JobPhase; deadline: string; plannedDate: string | null }[];
+  note: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+  reviewedByName: string | null;
+  /** The day planning to review because of it. */
+  review: { installerId: string; date: string };
 }
 
 /** A stop added to, taken out of, or moved in a published plan since the installer last looked. */
