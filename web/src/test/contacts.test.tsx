@@ -2,7 +2,8 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { useAuth } from '../auth/auth-context';
-import { CallButtons, PhoneDialog, telHref } from '../components/Contacts';
+import { CallButtons, PhoneDialog } from '../components/Contacts';
+import { telHref } from '../components/phone';
 import { fakeApi, renderApp } from './render';
 
 const agent = { id: 'a1', email: 'an@immo.be', firstName: 'An', lastName: 'Agent', role: 'IMMO_AGENT', locale: 'nl', immoCompanyId: 'c1', phone: null };

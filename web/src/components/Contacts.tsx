@@ -5,10 +5,8 @@ import type { Contact } from '../api/types';
 import { useAuth, useUser } from '../auth/auth-context';
 import { useI18n } from '../i18n/i18n-context';
 import type { MessageKey } from '../i18n/messages';
+import { telHref } from './phone';
 import { Button, Dialog, ErrorMessage, Field } from './ui';
-
-/** "tel:" wants the number without spaces or punctuation (a leading + stays). */
-export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
 
 /**
  * Call buttons for the people this user can reach about the work: for ImmoBoost the customer's
