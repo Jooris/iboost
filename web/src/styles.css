@@ -615,8 +615,14 @@ button.date-nav-label:hover, button.date-nav-label[aria-expanded='true'] { backg
 .my-day, .job-page { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 0.75rem; }
 .my-day .small, .job-page .small { font-size: 0.85rem; }
 .day-nav { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; text-align: center; }
-.day-nav .btn { min-width: 56px; font-size: 1.5rem; }
-.day-nav h1 { margin: 0; font-size: 1.2rem; text-transform: capitalize; }
+.day-nav > .btn { min-width: 56px; font-size: 1.5rem; }
+/* The day is a button that opens the calendar (a sheet at the bottom on a phone, with days of 42px). */
+button.day-title {
+  font: inherit; font-size: 1.2rem; font-weight: 700; color: var(--text); text-transform: capitalize;
+  background: none; border: 0; border-radius: var(--radius); min-height: 44px; padding: 0 0.6rem; cursor: pointer;
+}
+button.day-title:hover, button.day-title[aria-expanded='true'] { background: var(--hover); }
+.day-nav .datepicker-panel { text-align: left; }
 .my-day-summary { margin: 0; text-align: center; }
 .push-card > p { margin: 0 0 0.75rem; }
 .push-card > p:last-child { margin-bottom: 0; }
