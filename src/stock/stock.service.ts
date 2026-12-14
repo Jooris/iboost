@@ -121,23 +121,26 @@ export class StockService {
 
   /** An inventory count: books the difference with what the system had. */
   async count(actor: Actor, input: Count) {
-    return this.db.transaction(async (tx) => {
-      const [level] = await tx
-        .select({ quantity: stockLevels.quantity })
-        .from(stockLevels)
-        .where(and(eq(stockLevels.locationId, input.locationId), eq(stockLevels.itemId, input.itemId)))
-        .for('update');
-      const difference = input.countedQuantity - (level?.quantity ?? 0);
-      if (difference === 0) return null;
-      const reason = `Inventory count${input.reason ? `: ${input.reason}` : ''}`;
-      return this.record(tx, {
-        itemId: input.itemId,
-        quantity: Math.abs(difference),
-        fromLocationId: difference < 0 ? input.locationId : null,
-        toLocationId: difference > 0 ? input.locationId : null,
-        reason,
-        performedById: actor.id,
-      });
+    return this.db.transaction((tx) => this.countIn(tx, actor, input));
+  }
+
+  /** An inventory count inside the caller's transaction (also used by the stock import). */
+  async countIn(tx: Tx, actor: Actor, input: Count) {
+    const [level] = await tx
+      .select({ quantity: stockLevels.quantity })
+      .from(stockLevels)
+      .where(and(eq(stockLevels.locationId, input.locationId), eq(stockLevels.itemId, input.itemId)))
+      .for('update');
+    const difference = input.countedQuantity - (level?.quantity ?? 0);
+    if (difference === 0) return null;
+    const reason = `Inventory count${input.reason ? `: ${input.reason}` : ''}`;
+    return this.record(tx, {
+      itemId: input.itemId,
+      quantity: Math.abs(difference),
+      fromLocationId: difference < 0 ? input.locationId : null,
+      toLocationId: difference > 0 ? input.locationId : null,
+      reason,
+      performedById: actor.id,
     });
   }
 

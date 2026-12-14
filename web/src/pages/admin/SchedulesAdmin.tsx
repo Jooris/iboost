@@ -7,6 +7,7 @@ import { Button, Card, Empty, ErrorMessage, Loading } from '../../components/ui'
 import { useI18n } from '../../i18n/i18n-context';
 import type { MessageKey } from '../../i18n/messages';
 import { fullName, useInstallers } from './admin-shared';
+import { TransferCard } from '../../components/TransferCard';
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
 
@@ -37,6 +38,7 @@ export function SchedulesAdmin() {
           {installerId && <Absences key={`a-${installerId}`} installerId={installerId} />}
         </>
       )}
+      <TransferCard section="schedules" />
     </section>
   );
 }

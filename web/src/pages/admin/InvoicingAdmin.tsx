@@ -10,6 +10,7 @@ import { Button, Dialog, Empty, ErrorMessage, Loading } from '../../components/u
 import { today } from '../../dates';
 import { euros } from '../../format';
 import { useI18n } from '../../i18n/i18n-context';
+import { TransferCard } from '../../components/TransferCard';
 
 const useCompanies = () => useQuery({ queryKey: ['companies'], queryFn: () => api.get<Company[]>('/immo-companies') });
 
@@ -92,6 +93,7 @@ export function PricingAdmin() {
           }}
         />
       )}
+      <TransferCard section="pricing" />
     </section>
   );
 }

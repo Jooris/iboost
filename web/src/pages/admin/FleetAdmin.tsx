@@ -12,6 +12,7 @@ import { Button, Card, Dialog, Empty, ErrorMessage, Field, Inactive, Loading } f
 import { formatAddress } from '../../format';
 import { useI18n } from '../../i18n/i18n-context';
 import { fullName, useInstallers } from './admin-shared';
+import { TransferCard } from '../../components/TransferCard';
 
 /** Warehouses and vans: where stock is kept and where installers start their day. */
 export function FleetAdmin() {
@@ -124,6 +125,7 @@ export function FleetAdmin() {
           onSaved={saved('vans')}
         />
       )}
+      <TransferCard section="fleet" />
     </section>
   );
 }
