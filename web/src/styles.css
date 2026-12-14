@@ -292,6 +292,28 @@ input.narrow { width: 7rem; }
 .segmented button { font: inherit; font-weight: 600; border: 0; background: none; padding: 0.4rem 0.9rem; border-radius: 9px; cursor: pointer; color: var(--text); }
 .segmented button.active { background: var(--accent-soft); color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent); }
 
+/* Jobs: the statuses as on/off chips per phase, with quick choices. Folds into a panel on a phone. */
+.status-filter { flex: 1 1 100%; min-width: 0; }
+.status-filter-toggle { display: none; }
+.status-filter-panel { display: flex; flex-direction: column; gap: 0.6rem; }
+.status-filter-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.status-filter-summary { color: var(--muted); font-size: 0.9rem; font-weight: 600; }
+.status-filter-groups { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
+.status-filter-group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.status-filter-phase { font: inherit; font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); background: none; border: 0; padding: 0.2rem 0.3rem; border-radius: 6px; cursor: pointer; }
+.status-filter-phase:hover, .status-filter-phase[aria-pressed='true'] { color: var(--text); }
+.status-chip { font-family: inherit; cursor: pointer; min-height: 30px; }
+.status-chip[aria-pressed='false'] { background: transparent; color: var(--muted); border-color: var(--line); }
+.status-chip[aria-pressed='false'] .badge-dot { opacity: 0.45; }
+.status-chip[aria-pressed='true'] { box-shadow: inset 0 0 0 1px var(--badge); }
+@media (max-width: 800px) {
+  .status-filter-toggle { display: inline-flex; }
+  .status-filter-panel { margin-top: 0.6rem; }
+  .status-filter-panel:not(.open) { display: none; }
+  .status-filter-groups { flex-direction: column; }
+  .status-chip { min-height: 36px; }
+}
+
 .alert { border-radius: var(--radius); padding: 0.7rem 0.9rem; margin: 0.5rem 0; border: 1px solid transparent; font-size: 0.92rem; }
 .alert-error { background: var(--danger-soft); color: var(--danger); border-color: var(--danger-line); }
 .alert-warning { background: var(--warning-soft); color: var(--warning); border-color: var(--warning-line); }

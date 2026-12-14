@@ -9,6 +9,12 @@ export const listJobsSchema = z.strictObject({
     .pipe(z.array(z.enum(jobPhase.enumValues)).min(1))
     .optional(),
   statusId: z.uuid().optional(),
+  /** Comma-separated status ids, combined with OR. Without phases, they replace the default of open work. */
+  statusIds: z
+    .string()
+    .transform((v) => v.split(',').filter(Boolean))
+    .pipe(z.array(z.uuid()).min(1).max(100))
+    .optional(),
   projectId: z.uuid().optional(),
   assignedInstallerId: z.uuid().optional(),
   /** Deadline on or before this day. */
