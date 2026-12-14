@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link } from 'react-router';
 import { api } from '../api/client';
 import { useConfig } from '../api/config';
 import type { LogEntry } from '../api/types';
 import { useI18n } from '../i18n/i18n-context';
+import { JobLink } from './DetailLink';
 import { Button, ErrorMessage, Field, Loading, StatusBadge } from './ui';
 
 /**
@@ -45,9 +45,9 @@ export function CommentsLog({ target, jobs = [] }: { target: { kind: 'job' | 'pr
           {log.data!.map((e) => {
             const about = jobName(e.jobId, e.jobTypeId);
             const aboutLink = about && e.jobId && (
-              <Link to={`/jobs/${e.jobId}`} className="log-about">
+              <JobLink id={e.jobId} className="log-about">
                 {about}
-              </Link>
+              </JobLink>
             );
             return e.kind === 'COMMENT' ? (
               <li key={e.id} className="log-entry log-comment">

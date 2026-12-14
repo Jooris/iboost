@@ -70,7 +70,7 @@ export function ProjectNewPage() {
   const pin = location ? [{ position: location, kind: 'pin' as const }] : [];
 
   return (
-    <section className="project-new">
+    <section className="project-new readable">
       <div className="page-header">
         <div>
           <Link to="/projects" className="back">

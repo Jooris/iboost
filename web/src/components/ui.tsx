@@ -129,8 +129,9 @@ export function Card({ title, subtitle, actions, className, children, ...props }
 /**
  * A key figure: a number with its label and an optional hint and icon.
  * With onClick it is a button (a filter, say); active marks the chosen one, attention one that needs action.
+ * title explains the figure on hover, without making the tile taller.
  */
-export function Tile({ label, value, hint, icon, active, attention, onClick }: { label: ReactNode; value: ReactNode; hint?: ReactNode; icon?: ReactNode; active?: boolean; attention?: boolean; onClick?: () => void }) {
+export function Tile({ label, value, hint, title, icon, active, attention, onClick }: { label: ReactNode; value: ReactNode; hint?: ReactNode; title?: string; icon?: ReactNode; active?: boolean; attention?: boolean; onClick?: () => void }) {
   const className = ['tile', active && 'active', attention && 'attention'].filter(Boolean).join(' ');
   const content = (
     <>
@@ -147,11 +148,11 @@ export function Tile({ label, value, hint, icon, active, attention, onClick }: {
     </>
   );
   return onClick ? (
-    <button type="button" className={className} onClick={onClick} aria-pressed={active ?? false}>
+    <button type="button" className={className} title={title} onClick={onClick} aria-pressed={active ?? false}>
       {content}
       <span className="tile-chevron" aria-hidden="true">›</span>
     </button>
   ) : (
-    <div className={className}>{content}</div>
+    <div className={className} title={title}>{content}</div>
   );
 }

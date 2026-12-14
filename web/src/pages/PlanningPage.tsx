@@ -1,9 +1,12 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo, useState, type DragEvent, type FormEvent, type HTMLAttributes, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useMemo, useState, type DragEvent, type FormEvent, type HTMLAttributes, type ReactNode } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { api } from '../api/client';
 import { useConfig } from '../api/config';
 import type { Absence, AdminUser, CatalogItem, DayPlan, Job, JobDetail, Page, PlanEditWarning, PlanningChange, PlanningRunResult, PlanStop, ScheduleRow } from '../api/types';
+import { DetailLinksContext, type DetailLinks } from '../components/detail-links';
+import { JobLink } from '../components/DetailLink';
+import { DetailPanel } from '../components/DetailPanel';
 import { Checkbox } from '../components/form';
 import { InstallerFilter } from '../components/InstallerFilter';
 import { PushCard } from '../components/PushCard';
@@ -42,6 +45,9 @@ type DragItem = { kind: 'stop'; stopId: string; planId: string } | { kind: 'jobs
 /** Where it would land: the drop target, the place among its visits, and (in a timeline) where to draw the marker. */
 type DropSlot = { key: string; position: number; y: number | null };
 
+/** The state of a planner entry in the history: closing its panel is a step back; the job was opened from the project panel. */
+type PanelEntry = { closeBack?: boolean; fromProject?: boolean };
+
 /** The handlers of a drop target, or none. */
 type DropProps = Partial<Pick<HTMLAttributes<HTMLElement>, 'onDragOver' | 'onDragLeave' | 'onDrop'>>;
 
@@ -50,12 +56,31 @@ export function PlanningPage() {
   const { t, date } = useI18n();
   const config = useConfig();
   const queryClient = useQueryClient();
-  // A notification can open a day (?date=), with the planning changes in view (?changes=1).
-  const [params] = useSearchParams();
+  // Where the planner is, in the address, so that the back button, a reload and a shared link keep it:
+  // the day (?date=), the week view (?view=week), the chosen visit (?stop=) and an open job or project (?job=, ?project=).
+  // A notification opens a day with the planning changes in view (?date=…&changes=1); that stays in the address too.
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const asked = params.get('date');
-  const [day, setDay] = useState(() => (asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : today()));
-  const [view, setView] = useState<'day' | 'week'>('day');
-  const [selected, setSelected] = useState<{ planId: string; stopId: string } | null>(null);
+  const day = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : today();
+  const view: 'day' | 'week' = params.get('view') === 'week' ? 'week' : 'day';
+  const stopId = params.get('stop');
+  const panelJob = params.get('job');
+  const panelProject = params.get('project');
+  const panelOpen = !!(panelJob || panelProject);
+  /** What the current entry of the history knows: closing its panel is a step back, it came from the project panel. */
+  const entry = (location.state ?? {}) as PanelEntry;
+  /** Changes the address: a new step in the history (back undoes it), or in place with `replace`. */
+  const go = (changes: Record<string, string | null>, options?: { replace?: boolean; state?: PanelEntry }) =>
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      for (const [key, value] of Object.entries(changes)) {
+        if (value === null) next.delete(key);
+        else next.set(key, value);
+      }
+      return next;
+    }, options);
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<PlanningRunResult | null>(null);
 
@@ -64,16 +89,20 @@ export function PlanningPage() {
   const from = week ? monday : day;
   const to = week ? addDays(monday, 6) : day;
   const plans = useQuery({ queryKey: ['day-plans', from, to], queryFn: () => api.get<DayPlan[]>('/day-plans', { from, to }) });
-  const openDay = (date: string) => {
-    setDay(date);
-    setView('day');
-    setSelected(null);
+  const setDay = (date: string) => go({ date, stop: null });
+  const setView = (v: 'day' | 'week') => go({ view: v === 'week' ? 'week' : null, stop: null });
+  const openDay = (date: string) => go({ date, view: null, stop: null, job: null, project: null });
+  const move = (days: number) => setDay(addDays(day, days));
+  const selectStop = (id: string) => go({ stop: id }, { replace: !!stopId, state: { closeBack: stopId ? entry.closeBack : true } });
+  const closeStop = () => (entry.closeBack && !panelOpen ? navigate(-1) : go({ stop: null }, { replace: true }));
+  // The job and project panel: a link opens it on a plain click; closing it goes back when opening it was the last step.
+  const links: DetailLinks = {
+    openJob: (id) => go({ job: id, project: null }, { state: { closeBack: !panelOpen } }),
+    openProject: (id) => go({ project: id, job: null }, { state: { closeBack: !panelOpen } }),
   };
-  const closePanel = useCallback(() => setSelected(null), []);
-  const move = (days: number) => {
-    setDay(addDays(day, days));
-    setSelected(null);
-  };
+  const openJobFromProject = (id: string) => go({ job: id }, { state: { fromProject: true } });
+  const closeDetail = () => (entry.closeBack ? navigate(-1) : go({ job: null, project: null }, { replace: true }));
+  const backToProject = () => (entry.fromProject ? navigate(-1) : go({ job: null }, { replace: true }));
   const requested = useQuery({
     queryKey: ['jobs', 'REQUESTED', 'all'],
     queryFn: () => api.get<Page<Job>>('/jobs', { phases: 'REQUESTED', limit: 500 }),
@@ -172,12 +201,11 @@ export function PlanningPage() {
   const warningLines = useWarningLines(nameOf, jobName);
   const edits = usePlanEdits((edit, saved) => {
     if (edit.kind === 'unplan') {
-      setSelected((s) => (s?.stopId === edit.routeStopId ? null : s));
-    } else if ('routeStopId' in edit.move) {
+      if (stopId === edit.routeStopId) go({ stop: null }, { replace: true });
+    } else if ('routeStopId' in edit.move && edit.move.routeStopId === stopId) {
       // The panel follows the stop when it stays on the day in view.
-      const stopId = edit.move.routeStopId;
       const plan = saved.dayPlans.find((p) => p.stops.some((s) => s.id === stopId));
-      setSelected((s) => (s?.stopId === stopId ? (plan && plan.date === day ? { planId: plan.id, stopId } : null) : s));
+      if (!plan || plan.date !== day) go({ stop: null }, { replace: true });
     }
   });
 
@@ -282,11 +310,12 @@ export function PlanningPage() {
     const own = dayPlans.filter((p) => p.installerId === row.id);
     return own.length ? own.map((plan) => ({ row, plan })) : [{ row, plan: null }];
   });
-  const selectedPlan = selected && dayPlans.find((p) => p.id === selected.planId);
-  const selectedStop = selectedPlan && selectedPlan.stops.find((s) => s.id === selected.stopId);
+  const selectedPlan = stopId ? dayPlans.find((p) => p.date === day && p.stops.some((s) => s.id === stopId)) : undefined;
+  const selectedStop = selectedPlan?.stops.find((s) => s.id === stopId);
   const thisWeek = mondayOf(now);
 
   return (
+    <DetailLinksContext.Provider value={links}>
     <section className="planner">
       <div className="page-header">
         <div>
@@ -301,10 +330,7 @@ export function PlanningPage() {
                 type="button"
                 className={view === v ? 'active' : ''}
                 aria-pressed={view === v}
-                onClick={() => {
-                  setView(v);
-                  setSelected(null);
-                }}
+                onClick={() => setView(v)}
               >
                 {t(`plan.view.${v}`)}
               </button>
@@ -344,7 +370,7 @@ export function PlanningPage() {
             icon="🧱"
             label={week ? t('plan.tile.stonesWeek') : t('plan.tile.stones')}
             value={`${stoneTotal.out}${stoneTotal.complete ? '' : '…'}`}
-            hint={t('plan.stonesHint')}
+            title={t('plan.stonesHint')}
           />
         )}
         <Tile icon="⚠️" label={week ? t('plan.tile.warningsWeek') : t('plan.tile.warnings')} value={warningCount} attention={warningCount > 0} />
@@ -434,8 +460,8 @@ export function PlanningPage() {
                       start={hours.start}
                       end={hours.end}
                       scale={SCALE}
-                      selectedId={selected?.planId === plan.id ? selected.stopId : null}
-                      onSelect={(stop) => setSelected({ planId: plan.id, stopId: stop.id })}
+                      selectedId={selectedPlan?.id === plan.id ? stopId : null}
+                      onSelect={(stop) => selectStop(stop.id)}
                       onDragStart={(stop) => setDrag({ kind: 'stop', stopId: stop.id, planId: plan.id })}
                       onDragEnd={endDrag}
                       draggingId={draggedStop}
@@ -458,12 +484,14 @@ export function PlanningPage() {
         </Card>
       </div>
 
-      {!week && selectedPlan && selectedStop && (
+      {panelOpen ? (
+        <DetailPanel jobId={panelJob} projectId={panelProject} onClose={closeDetail} onBackToProject={backToProject} onOpenJobFromProject={openJobFromProject} />
+      ) : !week && selectedPlan && selectedStop && (
         <StopPanel
           key={`${selectedPlan.id}-${selectedStop.id}`}
           plan={selectedPlan}
           stop={selectedStop}
-          onClose={closePanel}
+          onClose={closeStop}
           edits={{
             installers: roster.filter((r) => r.listed),
             busy: edits.busy,
@@ -501,6 +529,7 @@ export function PlanningPage() {
         />
       )}
     </section>
+    </DetailLinksContext.Provider>
   );
 }
 
@@ -580,7 +609,7 @@ function ToPlan({
                 </span>
                 <span className="job-card-body">
                   <span className="job-card-top">
-                    <Link to={`/jobs/${j.id}`}>{label(config.row('job-types', j.typeId)?.label)}</Link>
+                    <JobLink id={j.id}>{label(config.row('job-types', j.typeId)?.label)}</JobLink>
                     <span className={`due due-${d.kind}`}>{d.text}</span>
                   </span>
                   <span className="muted">{formatAddress(j.address)}</span>
@@ -911,9 +940,9 @@ function PlanningChanges({ changes, error, onReview }: { changes: PlanningChange
               </strong>
               <span>
                 {c.jobs.map((j) => (
-                  <Link key={j.id} to={`/jobs/${j.id}`}>
+                  <JobLink key={j.id} id={j.id}>
                     {label(config.row('job-types', j.typeId)?.label)}
-                  </Link>
+                  </JobLink>
                 )).reduce<ReactNode[]>((all, link, i) => (i ? [...all, ', ', link] : [link]), [])}
                 {c.project && ` · ${formatAddress(c.project)}`}
               </span>
@@ -1014,7 +1043,7 @@ function RunResult({ result, jobs, onClose }: { result: PlanningRunResult; jobs:
               const job = byId.get(u.jobId);
               return (
                 <li key={u.jobId}>
-                  <Link to={`/jobs/${u.jobId}`}>{job ? label(config.row('job-types', job.typeId)?.label) : t('plan.job')}</Link>
+                  <JobLink id={u.jobId}>{job ? label(config.row('job-types', job.typeId)?.label) : t('plan.job')}</JobLink>
                   {job && <span className="muted"> · {formatAddress(job.address)}</span>} – {t(`plan.reason.${u.reason}` as MessageKey)}
                 </li>
               );

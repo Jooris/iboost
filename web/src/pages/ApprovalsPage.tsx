@@ -13,7 +13,7 @@ export function ApprovalsPage() {
   const { waiting, rows, jobs, error, loading } = useApprovals(user.role);
 
   return (
-    <section>
+    <section className="readable">
       <div className="page-header">
         <div>
           <h1>{t('approvals.title')}</h1>

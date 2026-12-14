@@ -1,9 +1,9 @@
 import type { CSSProperties, DragEvent, MouseEvent } from 'react';
-import { Link } from 'react-router';
 import { useConfig } from '../api/config';
 import type { DayPlan, PlanStop } from '../api/types';
 import { formatAddress } from '../format';
 import { useI18n } from '../i18n/i18n-context';
+import { JobLink } from './DetailLink';
 import { navigationUrl } from './map';
 import { loadLine, minuteOfDay, stopLocked, timeWindow } from './plan';
 import { StatusBadge } from './ui';
@@ -168,7 +168,7 @@ export function PlanStops({ plan, start, end, scale = 1.3, flow, showNavigation,
             <ul className="plain tl-jobs">
               {stop.jobs.map((j) => (
                 <li key={j.id}>
-                  <Link to={`/jobs/${j.id}`}>{label(config.row('job-types', j.typeId)?.label)}</Link> <span className="tl-sub">{t('jobs.minutes', { n: j.estimatedMinutes })}</span>
+                  <JobLink id={j.id}>{label(config.row('job-types', j.typeId)?.label)}</JobLink> <span className="tl-sub">{t('jobs.minutes', { n: j.estimatedMinutes })}</span>
                   {j.phase !== 'PLANNED' && j.phase !== 'REQUESTED' && (
                     <>
                       {' '}

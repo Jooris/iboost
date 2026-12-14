@@ -463,7 +463,7 @@ export function SettingsAdmin() {
   const config = useFullConfig();
   if (config.isPending) return <Loading />;
   return (
-    <section>
+    <section className="readable">
       <div className="page-header">
         <h1>{t('admin.settings')}</h1>
       </div>

@@ -35,7 +35,7 @@ export function ReviewPage() {
   const rows = (jobs.data?.pages.flatMap((p) => p.items) ?? []).filter((j) => j.statusId === statusId);
 
   return (
-    <section>
+    <section className="readable">
       <div className="page-header">
         <div>
           <h1>{t('review.title')}</h1>
