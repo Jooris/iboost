@@ -552,6 +552,15 @@ export interface PaymentImport {
   unmatched: number;
 }
 
+/** A bank statement read (GET /payments/imports). */
+export interface StatementImport extends PaymentImport {
+  id: string;
+  filename: string;
+  source: 'UPLOAD' | 'INBOX';
+  error: string | null;
+  importedAt: string;
+}
+
 /** A payment reminder sent for an invoice. */
 export interface InvoiceReminder {
   id: string;

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { api } from '../../api/client';
-import type { Company, Invoice, InvoiceDetail, InvoiceReminder, InvoiceStatus, Payment, PaymentImport, PaymentMatch, UninvoicedJob } from '../../api/types';
+import type { Company, Invoice, InvoiceDetail, InvoiceReminder, InvoiceStatus, Payment, PaymentImport, PaymentMatch, StatementImport, UninvoicedJob } from '../../api/types';
 import { Checkbox, NumberInput, SelectInput, TextInput } from '../../components/form';
 import { InvoiceLines, InvoiceStatusChip, UninvoicedTable } from '../../components/InvoiceView';
 import { Button, Chip, Dialog, Empty, ErrorMessage, Field, Loading } from '../../components/ui';
@@ -407,6 +407,8 @@ export function PaymentsView({ onOpen }: { onOpen: (id: string) => void }) {
       if (file.current) file.current.value = '';
     },
   });
+  const imports = useQuery({ queryKey: ['payments', 'imports'], queryFn: () => api.get<StatementImport[]>('/payments/imports') });
+  const runInbox = useMutation({ mutationFn: () => api.post<{ files: unknown[] }>('/payments/inbox/run', {}), onSuccess: () => invalidateInvoicing(queryClient) });
   const ignore = useMutation({ mutationFn: (id: string) => api.patch(`/payments/${id}`, { ignore: true }), onSuccess: () => invalidateInvoicing(queryClient) });
   const matches: PaymentMatch[] = ['UNMATCHED', 'DEVIATING', 'MATCHED', 'IGNORED'];
   const r = upload.data;
@@ -425,6 +427,32 @@ export function PaymentsView({ onOpen }: { onOpen: (id: string) => void }) {
           <p className="alert alert-info" role="status">
             {t('invoicing.importResult', { found: r.found, matched: r.matched, deviating: r.deviating, unmatched: r.unmatched, duplicates: r.duplicates })}
           </p>
+        )}
+      </div>
+
+      <div className="card stack">
+        <div className="card-header">
+          <h2 className="card-title">{t('invoicing.inboxTitle')}</h2>
+          <Button className="small" busy={runInbox.isPending} onClick={() => runInbox.mutate()}>
+            {t('invoicing.inboxRun')}
+          </Button>
+        </div>
+        <p className="muted">{t('invoicing.inboxIntro')}</p>
+        {runInbox.data && runInbox.data.files.length === 0 && <p role="status">{t('invoicing.inboxEmpty')}</p>}
+        <ErrorMessage error={imports.error ?? runInbox.error} />
+        {(imports.data ?? []).length > 0 && (
+          <ul className="plain statement-imports">
+            {imports.data!.slice(0, 10).map((i) => (
+              <li key={i.id}>
+                {day(i.importedAt)} · {i.filename} · {t(`invoicing.importSource.${i.source}`)} ·{' '}
+                {i.error ? (
+                  <span className="danger-text">{i.error}</span>
+                ) : (
+                  t('invoicing.importResult', { found: i.found, matched: i.matched, deviating: i.deviating, unmatched: i.unmatched, duplicates: i.duplicates })
+                )}
+              </li>
+            ))}
+          </ul>
         )}
       </div>
 

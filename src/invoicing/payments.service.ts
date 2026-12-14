@@ -3,7 +3,7 @@ import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Actor } from '../auth/actor.js';
 import type { Database, Tx } from '../db/database.js';
-import { immoCompanies, invoices, payments } from '../db/schema.js';
+import { bankStatementImports, immoCompanies, invoices, payments } from '../db/schema.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { localDate } from '../workflow/working-days.js';
 import { CodaError, parseCoda, type BankCredit } from './coda.js';
@@ -49,13 +49,21 @@ export class PaymentsService {
       .limit(500);
   }
 
-  /** Reads a CODA statement and receives its credits. */
-  async importCoda(actor: Actor, content: string): Promise<ImportResult> {
+  /** The latest statements read, newest first. */
+  imports() {
+    return this.db.select().from(bankStatementImports).orderBy(desc(bankStatementImports.importedAt)).limit(30);
+  }
+
+  /** Reads a CODA statement, receives its credits and logs the import. */
+  async importCoda(actor: Actor | null, content: string, file: { filename: string; source: 'UPLOAD' | 'INBOX' }): Promise<ImportResult> {
     let credits: BankCredit[];
     try {
       credits = parseCoda(content);
     } catch (e) {
-      if (e instanceof CodaError) throw new BadRequestException(e.message);
+      if (e instanceof CodaError) {
+        await this.db.insert(bankStatementImports).values({ ...file, error: e.message, importedById: actor?.id ?? null });
+        throw new BadRequestException(e.message);
+      }
       throw e;
     }
     const result: ImportResult = { found: credits.length, duplicates: 0, matched: 0, deviating: 0, unmatched: 0 };
@@ -66,6 +74,7 @@ export class PaymentsService {
       else if (match === 'DEVIATING') result.deviating++;
       else result.unmatched++;
     }
+    await this.db.insert(bankStatementImports).values({ ...file, ...result, importedById: actor?.id ?? null });
     return result;
   }
 

@@ -233,6 +233,8 @@ describe('admin invoicing', () => {
       'GET /api/config': [200, config],
       'GET /api/immo-companies': [200, [{ id: 'c1', name: 'Immo A' }]],
       'GET /api/payments': [200, [payment]],
+      'GET /api/payments/imports': [200, [{ id: 'imp1', filename: '2026-12-07.cod', source: 'INBOX', found: 2, duplicates: 0, matched: 2, deviating: 0, unmatched: 0, error: null, importedAt: '2026-12-07T08:15:00Z' }]],
+      'POST /api/payments/inbox/run': [200, { files: [] }],
       'GET /api/invoices': [200, [invoice]],
       'POST /api/payments/import': [200, { found: 3, duplicates: 0, matched: 1, deviating: 1, unmatched: 1 }],
       'PATCH /api/payments/pay1': [200, { ...payment, invoiceId: 'inv1', match: 'DEVIATING' }],
@@ -242,6 +244,10 @@ describe('admin invoicing', () => {
     await userEvent.upload(await screen.findByLabelText('CODA-bestand'), new File(['0000'], 'statement.cod', { type: 'text/plain' }));
     expect(await screen.findByText(/3 betalingen gelezen: 1 gekoppeld, 1 met afwijkend bedrag, 1 met de hand te koppelen/)).toBeTruthy();
     expect(calls.some((c) => c.method === 'POST' && c.path === '/api/payments/import')).toBe(true);
+
+    expect(await screen.findByText(/2026-12-07\.cod · uit de inbox · 2 betalingen gelezen/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Nu nakijken' }));
+    expect(await screen.findByText('Geen nieuwe uittreksels in de inbox.')).toBeTruthy();
 
     await userEvent.click(await screen.findByRole('button', { name: 'Aan factuur koppelen' }));
     const dialog = await screen.findByRole('dialog');

@@ -167,4 +167,31 @@ describe('Invoice PDF, payments and reminders (e2e)', () => {
     await t.http().post(`/api/invoices/${invA1.id}/reminders`).set('Cookie', admin).send({}).expect(409);
     await t.http().post(`/api/invoices/${invB.id}/reminders`).set('Cookie', agentB).send({}).expect(403);
   });
+
+  it('picks up the daily statements from the inbox, archives them and logs each import', async () => {
+    await t.statements.put('inbox/2026-12-07.cod', codaStatement([{ ref: 'B1', cents: 12100, valueDate: '071226', structured: invB.structuredReference! }], '002'));
+    await t.statements.put('inbox/notes.txt', 'not a statement');
+
+    const run = await t.http().post('/api/payments/inbox/run').set('Cookie', admin).expect(200);
+    expect(run.body.files).toEqual([
+      { filename: '2026-12-07.cod', ok: true, found: 1, duplicates: 0, matched: 1, deviating: 0, unmatched: 0 },
+      { filename: 'notes.txt', ok: false, error: expect.stringMatching(/CODA/) },
+    ]);
+    expect(await invoice(invB.id)).toMatchObject({ status: 'PAID', paidCents: 12100 });
+
+    const month = new Date().toISOString().slice(0, 7);
+    expect(await t.statements.exists('inbox/2026-12-07.cod')).toBe(false);
+    expect(await t.statements.exists(`processed/${month}/2026-12-07.cod`)).toBe(true);
+    expect(await t.statements.exists('failed/notes.txt')).toBe(true);
+    // Nothing left: a second run does nothing.
+    expect((await t.http().post('/api/payments/inbox/run').set('Cookie', admin).expect(200)).body.files).toEqual([]);
+
+    const imports = (await t.http().get('/api/payments/imports').set('Cookie', admin).expect(200)).body;
+    expect(imports.slice(0, 2).map((i: { filename: string; source: string; matched: number; error: string | null }) => [i.filename, i.source, i.matched, i.error === null]).sort()).toEqual([
+      ['2026-12-07.cod', 'INBOX', 1, true],
+      ['notes.txt', 'INBOX', 0, false],
+    ]);
+    expect(imports.some((i: { source: string }) => i.source === 'UPLOAD')).toBe(true);
+    await t.http().post('/api/payments/inbox/run').set('Cookie', agentA).expect(403);
+  });
 });

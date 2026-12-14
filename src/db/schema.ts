@@ -1015,6 +1015,23 @@ export const payments = pgTable(
   (t) => [index('payments_invoice_idx').on(t.invoiceId), index('payments_match_idx').on(t.match)],
 );
 
+/** Each bank statement read: uploaded by an admin or picked up from the inbox, and what it gave. */
+export const bankStatementImports = pgTable('bank_statement_imports', {
+  id: id(),
+  filename: text().notNull(),
+  /** UPLOAD: by an admin on the payments screen; INBOX: picked up by the scheduled import. */
+  source: text().notNull(),
+  found: integer().notNull().default(0),
+  duplicates: integer().notNull().default(0),
+  matched: integer().notNull().default(0),
+  deviating: integer().notNull().default(0),
+  unmatched: integer().notNull().default(0),
+  /** Why the file couldn't be read; it is then moved to failed/. */
+  error: text(),
+  importedById: uuid('imported_by_id').references(() => users.id),
+  importedAt: timestamp('imported_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Payment reminders sent for an overdue invoice, oldest first: the late invoices' history. */
 export const invoiceReminders = pgTable(
   'invoice_reminders',

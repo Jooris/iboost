@@ -738,3 +738,5 @@ td.minus { color: var(--danger); }
 .invoice-group-body { padding: 0 1rem 1rem; }
 .structured-ref { font-family: var(--font-mono); letter-spacing: 0.02em; }
 .row-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.danger-text { color: var(--danger); }
+.statement-imports li { font-size: 0.9rem; padding: 0.15rem 0; }
