@@ -1,7 +1,7 @@
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { useAuth } from '../auth/auth-context';
 import { Layout } from '../components/Layout';
 import { fakeApi, renderApp } from './render';
@@ -22,6 +22,8 @@ async function renderAs(role: string, path = '/', pattern?: string) {
 }
 
 describe('sidebar', () => {
+  beforeEach(() => localStorage.clear());
+
   it('shows an immo agent their projects, approvals and invoices, and no administration', async () => {
     expect(linksIn(await renderAs('IMMO_AGENT'))).toEqual(['🏠Projecten', '✅Goedkeuringen', '🧾Facturen']);
     expect(screen.queryByRole('navigation', { name: 'Beheer' })).not.toBeInTheDocument();
@@ -44,12 +46,13 @@ describe('sidebar', () => {
     const nav = await renderAs('PLANNER');
     expect(within(nav).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/planning', '/review', '/jobs', '/projects']);
     const admin = screen.getByRole('navigation', { name: 'Beheer' });
+    await userEvent.click(within(admin).getByRole('button', { name: 'Beheer openen' }));
     expect(linksIn(admin)).toEqual(['Werkuren', 'Voorraad']);
     expect(within(admin).getByRole('link', { name: 'Werkuren' })).toHaveAttribute('href', '/admin/schedules');
   });
 
   it('gives an immo company admin their administration sections', async () => {
-    await renderAs('IMMO_ADMIN');
+    await renderAs('IMMO_ADMIN', '/admin/users', '/admin/*');
     expect(linksIn(screen.getByRole('navigation', { name: 'Beheer' }))).toEqual(['Gebruikers', 'Immokantoren']);
   });
 
@@ -103,5 +106,59 @@ describe('sidebar', () => {
     await userEvent.click(button);
     await userEvent.click(within(nav).getByRole('link', { name: 'Taken' }));
     expect(button).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  describe('administration group', () => {
+    const toggle = () => within(screen.getByRole('navigation', { name: 'Beheer' })).getByRole('button');
+
+    it('is folded by default', async () => {
+      await renderAs('ADMIN');
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+      expect(toggle()).toHaveAccessibleName('Beheer openen');
+      expect(toggle()).toHaveAttribute('aria-controls', 'side-nav-admin');
+      expect(screen.queryByRole('link', { name: 'Gebruikers' })).not.toBeInTheDocument();
+    });
+
+    it('opens and closes with a click', async () => {
+      await renderAs('ADMIN');
+      await userEvent.click(toggle());
+      expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+      expect(toggle()).toHaveAccessibleName('Beheer sluiten');
+      expect(screen.getByRole('link', { name: 'Gebruikers' })).toHaveAttribute('href', '/admin/users');
+      await userEvent.click(toggle());
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByRole('link', { name: 'Gebruikers' })).not.toBeInTheDocument();
+    });
+
+    it('is open on an administration page, with that section marked', async () => {
+      await renderAs('ADMIN', '/admin/users', '/admin/*');
+      expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByRole('link', { name: 'Gebruikers' })).toHaveClass('active');
+    });
+
+    it('opens when an administration page is opened', async () => {
+      await renderAs('PLANNER', '/jobs', '/*');
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+      await userEvent.click(toggle());
+      await userEvent.click(screen.getByRole('link', { name: 'Werkuren' }));
+      await userEvent.click(toggle());
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+      await userEvent.click(within(screen.getByRole('navigation', { name: 'Menu' })).getByRole('link', { name: 'Taken' }));
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('remembers the choice after a reload', async () => {
+      await renderAs('ADMIN');
+      await userEvent.click(toggle());
+      cleanup();
+      await renderAs('ADMIN');
+      expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+
+      // Closed again by hand: it stays closed, also after a reload.
+      await userEvent.click(toggle());
+      cleanup();
+      await renderAs('ADMIN');
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+    });
   });
 });

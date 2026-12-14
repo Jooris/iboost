@@ -397,6 +397,8 @@ const en = {
   'plan.warning.PUBLISHED_PLAN': '{name}’s plan for {date} is already published. {name} will be notified of the change.',
 
   'nav.admin': 'Administration',
+  'nav.adminOpen': 'Open administration',
+  'nav.adminClose': 'Close administration',
   'common.add': 'Add',
   'common.save': 'Save',
   'common.all': 'All',
@@ -1297,6 +1299,8 @@ const nl: Record<MessageKey, string> = {
   'plan.warning.PUBLISHED_PLAN': 'De planning van {name} voor {date} is al gepubliceerd. {name} krijgt een melding van de wijziging.',
 
   'nav.admin': 'Beheer',
+  'nav.adminOpen': 'Beheer openen',
+  'nav.adminClose': 'Beheer sluiten',
   'common.add': 'Toevoegen',
   'common.save': 'Opslaan',
   'common.all': 'Alle',
@@ -2195,6 +2199,8 @@ const fr: Record<MessageKey, string> = {
   'plan.warning.PUBLISHED_PLAN': 'Le planning de {name} pour {date} est déjà publié. {name} recevra une notification du changement.',
 
   'nav.admin': 'Administration',
+  'nav.adminOpen': 'Ouvrir l’administration',
+  'nav.adminClose': 'Fermer l’administration',
   'common.add': 'Ajouter',
   'common.save': 'Enregistrer',
   'common.all': 'Tous',
