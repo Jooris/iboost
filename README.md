@@ -155,7 +155,7 @@ marked public. Errors: 400 invalid input, 401 not signed in, 403 role not allowe
 | `POST /advertisements/:id/requests` | immo users, admin | repair, change… (customer-requestable job types) |
 | `POST /advertisements/:id/removal` | immo users, admin | |
 | `POST /projects/:id/sign`, `POST /projects/:id/close` | immo users, admin | sold/rented (stickers); remove all and close |
-| `GET /jobs?phases=&assignedInstallerId=&deadlineTo=` | all (scoped) | by deadline |
+| `GET /jobs?phases=&statusIds=&assignedInstallerId=&deadlineTo=` | all (scoped) | by deadline; `statusIds` (komma-gescheiden, OF) vervangt de standaard open fasen |
 | `GET /jobs/:id`, `GET /jobs/:id/next-statuses`, `POST /jobs/:id/status` | all (scoped) | allowed changes are configured per role |
 | `POST /jobs/:id/photos` (multipart: `photo`, optional `takenAt`, `lat`, `lng`) | installer (own job, in progress); planner, admin | JPEG, PNG, WebP, HEIC or AVIF, at most 20 MB, 20 per job |
 | `GET /jobs/:id/photos/:photoId` | whoever sees the job | the image |

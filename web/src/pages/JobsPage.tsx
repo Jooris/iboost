@@ -1,33 +1,57 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api } from '../api/client';
 import { useConfig } from '../api/config';
 import type { Job, Page } from '../api/types';
+import { DEFAULT_PRESET, JOB_PHASES, parseIds, presetIds, readStoredFilter, storeFilter } from '../components/job-status-filter';
+import { StatusFilter } from '../components/StatusFilter';
 import { Button, Empty, ErrorMessage, Loading, StatusBadge } from '../components/ui';
 import { formatAddress } from '../format';
 import { today } from '../dates';
 import { useI18n } from '../i18n/i18n-context';
-import type { MessageKey } from '../i18n/messages';
 
-const FILTERS: Record<string, string> = {
-  open: 'REQUESTED,PLANNED,IN_PROGRESS',
-  toPlan: 'REQUESTED',
-  review: 'WORK_DONE',
-  toInvoice: 'ACCEPTED',
-};
-
-/** The office's list of work, by deadline. */
+/** The office's list of work, by deadline, filtered on the statuses in ?status=. */
 export function JobsPage() {
   const { t, label, date } = useI18n();
   const config = useConfig();
   const navigate = useNavigate();
-  const [filter, setFilter] = useState('open');
+  const [params, setParams] = useSearchParams();
   const [now] = useState(today);
 
+  const statuses = config.list('job-statuses');
+  const raw = params.get('status');
+  const known = new Set(statuses.map((s) => s.id));
+  // Ids no longer active in the configuration are dropped. Nothing chosen means every status.
+  const selected = raw === null || !config.data ? null : parseIds(raw).filter((id) => known.has(id));
+
+  const setStatus = (value: string) =>
+    setParams(
+      (p) => {
+        p.set('status', value);
+        return p;
+      },
+      { replace: true },
+    );
+  // Without ?status=, the last choice, else Open: written into the address so it can be shared.
+  const fallback = raw === null && config.data ? (readStoredFilter() ?? presetIds(statuses, DEFAULT_PRESET).join(',')) : null;
+  useEffect(() => {
+    if (fallback !== null) setStatus(fallback);
+  });
+  useEffect(() => {
+    if (raw !== null) storeFilter(raw);
+  }, [raw]);
+  const choose = (ids: string[]) => setStatus(ids.join(','));
+
   const jobs = useInfiniteQuery({
-    queryKey: ['jobs', filter],
-    queryFn: ({ pageParam }) => api.get<Page<Job>>('/jobs', { phases: FILTERS[filter], cursor: pageParam, limit: 100 }),
+    queryKey: ['jobs', { statusIds: selected }],
+    queryFn: ({ pageParam }) =>
+      api.get<Page<Job>>('/jobs', {
+        ...(selected?.length ? { statusIds: selected.join(',') } : { phases: JOB_PHASES.join(',') }),
+        cursor: pageParam,
+        limit: 100,
+      }),
+    enabled: selected !== null,
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
@@ -38,15 +62,7 @@ export function JobsPage() {
       <div className="page-header">
         <h1>{t('jobs.title')}</h1>
       </div>
-      <div className="toolbar">
-        <div className="segmented" role="tablist">
-          {Object.keys(FILTERS).map((f) => (
-            <button key={f} type="button" role="tab" aria-selected={filter === f} className={filter === f ? 'active' : ''} onClick={() => setFilter(f)}>
-              {t(`jobs.filter.${f}` as MessageKey)}
-            </button>
-          ))}
-        </div>
-      </div>
+      <div className="toolbar">{selected && <StatusFilter statuses={statuses} selected={selected} onChange={choose} />}</div>
       <ErrorMessage error={jobs.error} />
       {jobs.isPending ? (
         <Loading />

@@ -83,8 +83,9 @@ export class JobsService {
       .where(
         and(
           this.scope(actor),
-          inArray(jobStatuses.phase, f.phases ?? ['REQUESTED', 'PLANNED', 'IN_PROGRESS']),
+          f.phases || !f.statusIds ? inArray(jobStatuses.phase, f.phases ?? ['REQUESTED', 'PLANNED', 'IN_PROGRESS']) : undefined,
           f.statusId ? eq(jobs.statusId, f.statusId) : undefined,
+          f.statusIds ? inArray(jobs.statusId, f.statusIds) : undefined,
           f.projectId ? eq(jobs.projectId, f.projectId) : undefined,
           f.assignedInstallerId ? eq(jobs.assignedInstallerId, f.assignedInstallerId) : undefined,
           f.deadlineTo ? lte(jobs.deadline, f.deadlineTo) : undefined,
