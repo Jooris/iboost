@@ -1,19 +1,30 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api } from '../api/client';
 import { useConfig } from '../api/config';
-import type { Page, Project, ProjectDetail } from '../api/types';
+import type { Company, Page, Project, ProjectDetail } from '../api/types';
 import { useUser } from '../auth/auth-context';
-import { isImmo } from '../auth/roles';
+import { isImmo, isOffice } from '../auth/roles';
+import { parseIds } from '../components/job-status-filter';
 import { MapView } from '../components/MapView';
 import type { MapMarker } from '../components/map';
+import { MultiSelectFilter, type FilterOption } from '../components/MultiSelectFilter';
 import { Button, Empty, ErrorMessage, Loading, StatusBadge, Tile } from '../components/ui';
 import { formatAddress } from '../format';
 import { useI18n } from '../i18n/i18n-context';
 import type { MessageKey } from '../i18n/messages';
 
 type State = 'open' | 'closed' | 'all';
+const STATES: State[] = ['open', 'closed', 'all'];
+
+/** Sets one parameter of the address; null takes it out. */
+const withParam = (key: string, value: string | null) => (params: URLSearchParams) => {
+  const next = new URLSearchParams(params);
+  if (value === null) next.delete(key);
+  else next.set(key, value);
+  return next;
+};
 
 /** Job phases in which a job is still open: asked for, but not yet done and approved. */
 const OPEN_PHASES = new Set(['REQUESTED', 'PLANNED', 'IN_PROGRESS', 'WORK_DONE']);
@@ -27,18 +38,32 @@ export function ProjectsPage() {
   const user = useUser();
   const config = useConfig();
   const navigate = useNavigate();
-  const [state, setState] = useState<State>('open');
-  const [search, setSearch] = useState('');
-  const [q, setQ] = useState('');
+  const office = isOffice(user.role);
+  // The filters live in the address (?state=, ?q=, ?companies=), so going back or sharing the link keeps them.
+  const [params, setParams] = useSearchParams();
+  const state = STATES.find((s) => s === params.get('state')) ?? 'open';
+  const q = params.get('q') ?? '';
+  // No ?companies= means every company; an empty one means none chosen.
+  const rawCompanies = office ? params.get('companies') : null;
+  const companyIds = useMemo(() => (rawCompanies === null ? null : parseIds(rawCompanies)), [rawCompanies]);
+  const noCompanies = companyIds?.length === 0;
+  const [search, setSearch] = useState(q);
   const [selected, setSelected] = useState<string | null>(null);
 
+  const setParam = (key: string, value: string | null) => setParams(withParam(key, value), { replace: true });
+  const changeState = (s: State) => setParam('state', s === 'open' ? null : s);
+  const setQ = (value: string) => value !== q && setParam('q', value || null);
+
   const projects = useInfiniteQuery({
-    queryKey: ['projects', state, q],
-    queryFn: ({ pageParam }) => api.get<Page<Project>>('/projects', { state, q, cursor: pageParam, limit: 50 }),
+    queryKey: ['projects', state, q, companyIds?.join(',') ?? null],
+    queryFn: ({ pageParam }) =>
+      api.get<Page<Project>>('/projects', { state, q, immoCompanyIds: companyIds?.join(','), cursor: pageParam, limit: 50 }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+    enabled: !noCompanies,
   });
-  const rows = useMemo(() => projects.data?.pages.flatMap((p) => p.items) ?? [], [projects.data]);
+  const rows = useMemo(() => (noCompanies ? [] : (projects.data?.pages.flatMap((p) => p.items) ?? [])), [noCompanies, projects.data]);
+  const loading = projects.isPending && !noCompanies;
 
   const counts = {
     active: rows.filter((p) => p.phase !== 'CLOSED').length,
@@ -68,7 +93,7 @@ export function ProjectsPage() {
         )}
       </div>
 
-      {!projects.isPending && (
+      {!loading && (
         <div className="tiles">
           <Tile icon="🏠" value={counts.active} label={t('projects.tile.active')} hint={t('projects.tile.hint')} />
           <Tile icon="⏳" value={counts.closing} label={t('projects.tile.closing')} hint={t('projects.tile.hint')} />
@@ -79,7 +104,7 @@ export function ProjectsPage() {
       <div className="toolbar">
         <div className="segmented" role="tablist">
           {(['open', 'closed', 'all'] as State[]).map((s) => (
-            <button key={s} type="button" role="tab" aria-selected={state === s} className={state === s ? 'active' : ''} onClick={() => setState(s)}>
+            <button key={s} type="button" role="tab" aria-selected={state === s} className={state === s ? 'active' : ''} onClick={() => changeState(s)}>
               {t(`projects.state.${s}` as MessageKey)}
             </button>
           ))}
@@ -101,15 +126,18 @@ export function ProjectsPage() {
             onBlur={() => setQ(search.trim())}
           />
         </form>
+        {office && <CompanyFilter chosen={companyIds} onChange={(ids) => setParam('companies', ids === null ? null : ids.join(','))} />}
       </div>
 
       <ErrorMessage error={projects.error} />
-      {projects.isPending ? (
+      {loading ? (
         <Loading />
       ) : (
         <div className="projects-board">
           <div className="projects-list">
-            {rows.length === 0 ? (
+            {noCompanies ? (
+              <Empty>{t('projects.companies.none')}</Empty>
+            ) : rows.length === 0 ? (
               <Empty>{t('projects.none')}</Empty>
             ) : (
               <div className="table-wrap">
@@ -117,6 +145,7 @@ export function ProjectsPage() {
                   <thead>
                     <tr>
                       <th>{t('projects.address')}</th>
+                      {office && <th>{t('projects.company')}</th>}
                       <th>{t('common.status')}</th>
                       <th>{t('projects.purpose')}</th>
                       <th>{t('projects.created')}</th>
@@ -137,6 +166,7 @@ export function ProjectsPage() {
                           </button>
                           {p.reference && <div className="muted small-text">{p.reference}</div>}
                         </td>
+                        {office && <td>{p.immoCompanyName}</td>}
                         <td>
                           <StatusBadge row={config.row('project-statuses', p.statusId)} />
                         </td>
@@ -166,6 +196,44 @@ export function ProjectsPage() {
 
       {current && <ProjectPanel project={current} onClose={close} />}
     </section>
+  );
+}
+
+/**
+ * "Immo agencies: all / n chosen" for the office. `chosen` null is every company; the list is
+ * alphabetical, with the inactive companies at the bottom.
+ */
+function CompanyFilter({ chosen, onChange }: { chosen: string[] | null; onChange: (ids: string[] | null) => void }) {
+  const { t } = useI18n();
+  const companies = useQuery({ queryKey: ['companies'], queryFn: () => api.get<Company[]>('/immo-companies') });
+  const options: FilterOption[] = useMemo(
+    () =>
+      [...(companies.data ?? [])]
+        .sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name))
+        .map((c) => ({ id: c.id, name: c.name, note: c.active ? undefined : t('common.inactive') })),
+    [companies.data, t],
+  );
+  const set = chosen === null ? null : new Set(chosen);
+
+  const toggle = (id: string) => {
+    const next = new Set(set ?? options.map((o) => o.id));
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    // Every company ticked is the same as no filter.
+    onChange(options.every((o) => next.has(o.id)) ? null : [...next]);
+  };
+
+  return (
+    <MultiSelectFilter
+      icon="🏢"
+      label={t('projects.companies')}
+      summary={set === null ? t('projects.companies.all') : t('projects.companies.some', { n: set.size })}
+      options={options}
+      checked={(id) => set === null || set.has(id)}
+      onToggle={toggle}
+      onAll={() => onChange(null)}
+      onNone={() => onChange([])}
+    />
   );
 }
 

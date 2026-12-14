@@ -70,6 +70,7 @@ export interface Address {
 export interface Project extends Address {
   id: string;
   immoCompanyId: string;
+  immoCompanyName: string;
   responsibleAgentId: string;
   reference: string | null;
   location: LatLng | null;
