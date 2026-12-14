@@ -61,7 +61,7 @@ export function ProjectDetailPage() {
   const mapsUrl = p.location ? `https://www.google.com/maps/search/?api=1&query=${p.location.lat},${p.location.lng}` : null;
 
   return (
-    <section className="project-detail">
+    <section className="project-detail readable">
       <div className="page-header">
         <div>
           <Link to="/projects" className="back">

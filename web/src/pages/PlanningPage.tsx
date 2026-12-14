@@ -370,7 +370,7 @@ export function PlanningPage() {
             icon="🧱"
             label={week ? t('plan.tile.stonesWeek') : t('plan.tile.stones')}
             value={`${stoneTotal.out}${stoneTotal.complete ? '' : '…'}`}
-            hint={t('plan.stonesHint')}
+            title={t('plan.stonesHint')}
           />
         )}
         <Tile icon="⚠️" label={week ? t('plan.tile.warningsWeek') : t('plan.tile.warnings')} value={warningCount} attention={warningCount > 0} />

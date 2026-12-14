@@ -140,7 +140,10 @@ p { margin: 0.4rem 0; }
 .nav-item.active { background: var(--accent-soft); color: var(--accent-text); border-left-color: var(--accent); }
 .nav-icon { width: 1.3rem; text-align: center; flex: none; }
 .mobile-bar, .sidebar-backdrop { display: none; }
-.content { width: 100%; max-width: 1280px; margin: 0 auto; padding: 1.25rem 1.5rem; padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); min-width: 0; }
+.content { width: 100%; margin: 0; padding: 1.25rem 1.5rem; padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); min-width: 0; }
+/* The content runs the full width beside the sidebar (planner, lists, tables). Pages with mostly text or forms
+   keep a readable width, aligned left: they carry .readable. */
+.readable { max-width: 80rem; }
 
 @media (max-width: 800px) {
   .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
@@ -190,7 +193,7 @@ p { margin: 0.4rem 0; }
 details summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; margin-top: 0.4rem; }
 
 /* Tile: a figure with its label, as the key figures in the design. */
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
 .tile {
   font: inherit; color: inherit; text-align: left; width: 100%;
   display: flex; gap: 0.8rem; align-items: center;
@@ -500,7 +503,7 @@ input.narrow { width: 7rem; }
 .my-day-summary { margin: 0; text-align: center; }
 .push-card > p { margin: 0 0 0.75rem; }
 .push-card > p:last-child { margin-bottom: 0; }
-.push-card > .btn { width: 100%; }
+@media (max-width: 800px) { .push-card > .btn { width: 100%; } }
 .push-on { text-align: center; }
 .day-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
 .day-mark { color: var(--muted); font-weight: 600; font-size: 0.9rem; padding: 0 0.25rem; }

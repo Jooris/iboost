@@ -16,7 +16,7 @@ export function InvoicesPage() {
   const day = (d: string | null) => (d ? date(d, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
   return (
-    <section>
+    <section className="readable">
       <div className="page-header">
         <h1>{t('invoices.title')}</h1>
       </div>
