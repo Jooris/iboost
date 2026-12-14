@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router';
 import { api } from '../api/client';
 import { useConfig } from '../api/config';
 import type { DayPlan, DayPlanChangeNotice, DaySuggestion, PlanEditResult, PlanEditWarning, PlanStop } from '../api/types';
+import { DatePicker } from '../components/DatePicker';
 import { loadLine } from '../components/plan';
 import { changeLine, hasUnseenChanges, KEEP_FRESH, useUnseenPlans } from '../components/plan-changes';
 import { useWarningLines } from '../components/plan-edits';
@@ -46,7 +47,13 @@ export function MyDayPage() {
           ‹
         </Button>
         <div>
-          <h1>{date(day, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
+          {/* A button can hold no heading: the page heading is for screen readers, the day is the button. */}
+          <h1 className="visually-hidden">{t('myDay.title')}</h1>
+          {/* The day opens a calendar to jump further than a day; the dots are the days with a published plan. */}
+          <DatePicker value={day} onPick={setDay} showPlans className="day-title">
+            {date(day, { weekday: 'long', day: 'numeric', month: 'long' })} <span aria-hidden="true">📅</span>
+            <span className="visually-hidden">, {t('myDay.pickDay')}</span>
+          </DatePicker>
           <span className="muted small">
             {day === today() && `${t('plan.today')} · `}
             {plan ? t('plan.jobCount', { n: jobCount }) : t('myDay.none')}
