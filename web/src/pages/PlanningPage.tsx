@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router';
 import { api } from '../api/client';
 import { useConfig } from '../api/config';
 import type { Absence, AdminUser, CatalogItem, DayPlan, Job, JobDetail, Page, PlanEditWarning, PlanningChange, PlanningRunResult, PlanStop, ScheduleRow } from '../api/types';
+import { Checkbox } from '../components/form';
 import { InstallerFilter } from '../components/InstallerFilter';
 import { PushCard } from '../components/PushCard';
 import { availability, useHiddenInstallers, type Availability, type InstallerRow } from '../components/installers';
@@ -528,10 +529,13 @@ function ToPlan({
   const { t, label, date } = useI18n();
   const config = useConfig();
   const [q, setQ] = useState('');
+  // By default only the jobs no concept (draft plan) holds yet; the planner can untick it to see all.
+  const [hideInDraft, setHideInDraft] = useState(true);
   const now = today();
   const tomorrow = nextWorkday(now);
   const needle = q.trim().toLowerCase();
-  const shown = jobs.filter((j) => !needle || `${formatAddress(j.address)} ${label(config.row('job-types', j.typeId)?.label)}`.toLowerCase().includes(needle));
+  const open = hideInDraft ? jobs.filter((j) => !j.draftDate) : jobs;
+  const shown = open.filter((j) => !needle || `${formatAddress(j.address)} ${label(config.row('job-types', j.typeId)?.label)}`.toLowerCase().includes(needle));
 
   const due = (deadline: string) =>
     deadline < now
@@ -544,15 +548,16 @@ function ToPlan({
 
   const { over, ...drop } = unplan ?? { over: false };
   return (
-    <Card className={`to-plan${over ? ' drop-over' : ''}`} title={t('plan.toPlan')} actions={<span className="count">{jobs.length}</span>} {...drop}>
+    <Card className={`to-plan${over ? ' drop-over' : ''}`} title={t('plan.toPlan')} actions={<span className="count">{open.length}</span>} {...drop}>
       {unplan && <div className="drop-unplan">↩ {t('plan.edit.dropToUnplan')}</div>}
       <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('plan.searchJobs')} aria-label={t('plan.searchJobs')} />
+      <Checkbox label={t('plan.hideInDraft')} checked={hideInDraft} onChange={setHideInDraft} />
       <p className="muted small-text">{t('plan.toPlanHint')}</p>
       <ErrorMessage error={error} />
       {loading ? (
         <Loading />
       ) : shown.length === 0 ? (
-        <Empty>{jobs.length ? t('plan.noMatch') : t('plan.allPlanned')}</Empty>
+        <Empty>{open.length ? t('plan.noMatch') : jobs.length ? t('plan.allInDraft') : t('plan.allPlanned')}</Empty>
       ) : (
         <ul className="plain job-cards">
           {shown.map((j) => {
@@ -583,6 +588,11 @@ function ToPlan({
                     <span className="pill">{label(config.row('urgencies', j.urgencyId)?.label)}</span>
                     <span className="pill">⏱ {t('jobs.minutes', { n: j.estimatedMinutes })}</span>
                     {!j.location && <span className="pill pill-warning">{t('jobs.noLocation')}</span>}
+                    {j.draftDate && (
+                      <span className="pill pill-draft" title={t('plan.inDraftHint')}>
+                        📝 {t('plan.inDraft', { date: date(j.draftDate) })}
+                      </span>
+                    )}
                     {j.returnedFromDate && (
                       <span className="pill pill-returned" title={t('plan.returnedHint')}>
                         ↩ {t('plan.returnedFrom', { date: date(j.returnedFromDate) })}

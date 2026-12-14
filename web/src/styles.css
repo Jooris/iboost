@@ -685,6 +685,7 @@ td.minus { color: var(--danger); }
 /* Work that came back from an installer's day (not done, or taken out): its own colour in "To plan". */
 .job-card.returned { background: var(--info-soft); border-left-color: var(--info); }
 .pill-returned { color: var(--info); background: var(--info-soft); font-weight: 600; }
+.pill-draft { color: var(--warning); background: var(--warning-soft); border: 1px dashed var(--warning-line); }
 .pill-danger { color: var(--danger); background: var(--danger-soft); }
 
 /* A break in a day plan. */
@@ -733,6 +734,13 @@ td.minus { color: var(--danger); }
 .call-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .call-button { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 0; line-height: 1.25; text-decoration: none; }
 .user-phone { padding: 0; text-align: left; font-size: 0.8rem; }
+
+/* Admin invoicing */
+.invoice-group-body { padding: 0 1rem 1rem; }
+.structured-ref { font-family: var(--font-mono); letter-spacing: 0.02em; }
+.row-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.danger-text { color: var(--danger); }
+.statement-imports li { font-size: 0.9rem; padding: 0.15rem 0; }
 .transfer { margin-top: 1.5rem; }
 .transfer-actions { justify-content: flex-start; }
 .transfer-keys { margin: 0.25rem 0 0; padding-left: 1.2rem; max-height: 12rem; overflow: auto; font-size: 0.9rem; }

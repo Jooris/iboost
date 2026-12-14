@@ -37,6 +37,7 @@ export async function createTestApp() {
   const db = database.db as unknown as Database;
   const mailbox = new InMemoryMailTransport();
   const photos = new InMemoryDisk();
+  const statements = new InMemoryDisk();
   const hasher = new PasswordHasher({ logN: 10 });
   const geocoder = new FakeGeocoder();
 
@@ -46,7 +47,7 @@ export async function createTestApp() {
     .overrideProvider(MailTransport)
     .useValue(mailbox)
     .overrideProvider(STORAGE_MODULE_OPTIONS)
-    .useValue({ default: 'photos', disks: { photos } })
+    .useValue({ default: 'photos', disks: { photos, statements } })
     .overrideProvider(PasswordHasher)
     .useValue(hasher)
     .overrideProvider(Geocoder)
@@ -86,11 +87,13 @@ export async function createTestApp() {
     db,
     /** The photo storage, in memory. */
     photos,
+    /** Bank statements: the CODA inbox, in memory. */
+    statements,
     /** The address search, answering from `geocoder.results`. */
     geocoder,
     /** Sent mail, oldest first. */
     get mails() {
-      return mailbox.mails.map((m) => ({ to: m.to[0].address, subject: m.subject, text: m.text ?? '' }));
+      return mailbox.mails.map((m) => ({ to: m.to[0].address, subject: m.subject, text: m.text ?? '', attachments: m.attachments.map((a) => a.filename ?? '') }));
     },
     http,
     createUser,

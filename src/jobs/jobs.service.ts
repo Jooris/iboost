@@ -42,6 +42,13 @@ const jobColumns = {
   assignedInstallerId: jobs.assignedInstallerId,
   plannedDate: jobs.plannedDate,
   returnedFromDate: jobs.returnedFromDate,
+  /** The first day of a concept (draft) plan the job is in; null when it is in none. Jobs in a concept stay REQUESTED. */
+  draftDate: sql<string | null>`(
+    select min(dp.date)::text from route_stop_jobs rsj
+    join route_stops rs on rs.id = rsj.route_stop_id
+    join day_plans dp on dp.id = rs.day_plan_id
+    where rsj.job_id = ${jobs.id} and dp.status = 'DRAFT'
+  )`,
   advertisementTypeId: advertisements.typeId,
   immoCompanyId: projects.immoCompanyId,
   address: {
