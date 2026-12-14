@@ -134,6 +134,11 @@ describe('Planning (e2e)', () => {
     expect(plan.stops[2].jobs.map((j) => j.id)).toEqual([jobId]);
     expect(new Date(plan.stops[0].plannedArrival)).toEqual(zonedInstant(addDays(monday, 1), secondsOfDay('07:30'), 'Europe/Brussels'));
 
+    // The job stays to plan, and the list says which concept day holds it.
+    const open = (await t.http().get('/api/jobs?phases=REQUESTED').set('Cookie', planner).expect(200)).body.items as { id: string; draftDate: string | null }[];
+    expect(open.find((j) => j.id === jobId)?.draftDate).toBe(addDays(monday, 1));
+    expect(open.filter((j) => j.id !== jobId).every((j) => j.draftDate === null)).toBe(true);
+
     // Drafts are the planner's business.
     expect((await t.http().get(`/api/day-plans?from=${monday}&to=${friday}`).set('Cookie', installer)).body).toEqual([]);
 
@@ -171,6 +176,8 @@ describe('Planning (e2e)', () => {
     const [after] = await t.db.select().from(s.jobs).where(eq(s.jobs.id, jobId));
     expect(after).toMatchObject({ assignedInstallerId: null, plannedDate: null });
     await t.http().delete(`/api/day-plans/${plan.id}`).set('Cookie', planner).expect(204);
+    const cleared = (await t.http().get('/api/jobs?phases=REQUESTED').set('Cookie', planner).expect(200)).body.items as { id: string; draftDate: string | null }[];
+    expect(cleared.find((j) => j.id === jobId)?.draftDate).toBeNull();
   });
 
   it("won't take back a plan whose work has started", async () => {

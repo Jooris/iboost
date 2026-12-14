@@ -141,6 +141,8 @@ export interface Job {
   plannedDate: string | null;
   /** Still open when the installer closed (or left) that day; cleared once planned again. */
   returnedFromDate?: string | null;
+  /** The first day of a concept plan the job is in; null when it is in none. */
+  draftDate?: string | null;
   advertisementTypeId: string;
   address: Address;
   location: LatLng | null;

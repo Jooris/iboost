@@ -685,6 +685,7 @@ td.minus { color: var(--danger); }
 /* Work that came back from an installer's day (not done, or taken out): its own colour in "To plan". */
 .job-card.returned { background: var(--info-soft); border-left-color: var(--info); }
 .pill-returned { color: var(--info); background: var(--info-soft); font-weight: 600; }
+.pill-draft { color: var(--warning); background: var(--warning-soft); border: 1px dashed var(--warning-line); }
 .pill-danger { color: var(--danger); background: var(--danger-soft); }
 
 /* A break in a day plan. */
