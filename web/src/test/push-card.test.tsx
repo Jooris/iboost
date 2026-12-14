@@ -1,7 +1,9 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
 import { PushCard } from '../components/PushCard';
+import { PushProvider } from '../components/PushProvider';
 import { fakeApi, renderApp } from './render';
 
 const installer = { id: 'inst1', email: 'jo@immoboost.be', firstName: 'Jo', lastName: 'Plaatser', role: 'INSTALLER', locale: 'nl', immoCompanyId: null };
@@ -46,25 +48,31 @@ const api = (publicKey: string | null = 'BKey') => {
   return fakeApi(routes);
 };
 
+/** As in the app, where the layout holds push for the page. */
+const withPush = (ui: ReactNode) => <PushProvider enabled>{ui}</PushProvider>;
+
 afterEach(() => {
+  localStorage.clear();
+  vi.useRealTimers();
   for (const name of ['userAgent', 'serviceWorker', 'standalone']) delete (navigator as unknown as Record<string, unknown>)[name];
   vi.unstubAllGlobals();
 });
 
-describe('push notification card', () => {
-  it('explains that the browser cannot show notifications', async () => {
+describe('push notification card on "Mijn dag"', () => {
+  it('explains in a small line that the browser cannot show notifications', async () => {
     api();
     setNavigator('userAgent', ANDROID);
-    renderApp(<PushCard />);
-    expect(await screen.findByText(/Deze browser kan geen meldingen tonen/)).toBeInTheDocument();
+    renderApp(withPush(<PushCard />));
+    expect(await screen.findByText(/Deze browser kan geen meldingen tonen/)).toHaveClass('push-note');
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
   });
 
   it('asks to put the app on the home screen on an iPhone that has it in Safari', async () => {
     api();
     setNavigator('userAgent', IPHONE);
-    renderApp(<PushCard />);
-    expect(await screen.findByText('Zet de app op je beginscherm (Delen → Zet op beginscherm) om meldingen te krijgen.')).toBeInTheDocument();
+    renderApp(withPush(<PushCard />));
+    expect(await screen.findByText(/Zet de app op je beginscherm \(Delen → Zet op beginscherm\) om meldingen te krijgen\./)).toBeInTheDocument();
   });
 
   it('offers notifications on an iPhone with the app on the home screen', async () => {
@@ -72,22 +80,23 @@ describe('push notification card', () => {
     browserWithPush('default', false);
     setNavigator('userAgent', IPHONE);
     setNavigator('standalone', true);
-    renderApp(<PushCard />);
+    renderApp(withPush(<PushCard />));
     expect(await screen.findByRole('button', { name: 'Meldingen aanzetten' })).toBeInTheDocument();
   });
 
   it('explains how to allow them again when they were refused', async () => {
     api();
     browserWithPush('denied', false);
-    renderApp(<PushCard />);
-    expect(await screen.findByText(/Meldingen zijn geblokkeerd voor deze app/)).toBeInTheDocument();
+    renderApp(withPush(<PushCard />));
+    expect(await screen.findByText(/Meldingen zijn geblokkeerd voor deze app/)).toHaveClass('push-note');
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
   });
 
   it('asks permission only on a click, then subscribes', async () => {
     const calls = api();
     const { notification, pushManager } = browserWithPush('default', false);
-    renderApp(<PushCard />);
+    renderApp(withPush(<PushCard />));
     const button = await screen.findByRole('button', { name: 'Meldingen aanzetten' });
     expect(notification.requestPermission).not.toHaveBeenCalled();
 
@@ -101,7 +110,7 @@ describe('push notification card', () => {
   it('shows they are on, and turns them off', async () => {
     const calls = api();
     const { subscription } = browserWithPush('granted', true);
-    renderApp(<PushCard />);
+    renderApp(withPush(<PushCard />));
     expect(await screen.findByText(/Meldingen staan aan/)).toBeInTheDocument();
     // The server hears about this device again on every visit.
     await waitFor(() => expect(calls.filter((c) => c.method === 'POST' && c.path === '/api/push/subscriptions')).toHaveLength(1));
@@ -115,8 +124,31 @@ describe('push notification card', () => {
   it('shows nothing when the server has no push', async () => {
     const calls = api(null);
     browserWithPush('default', false);
-    const { container } = renderApp(<PushCard />);
+    const { container } = renderApp(withPush(<PushCard />));
     await waitFor(() => expect(calls.some((c) => c.path === '/api/push/public-key')).toBe(true));
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('puts the card away for a week with "Niet nu", on this device', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-14T08:00:00Z'));
+    api();
+    browserWithPush('default', false);
+    const first = renderApp(withPush(<PushCard />));
+    await userEvent.click(await screen.findByRole('button', { name: 'Niet nu' }));
+    expect(screen.queryByRole('button', { name: 'Meldingen aanzetten' })).not.toBeInTheDocument();
+    first.unmount();
+
+    // Six days later it is still away.
+    vi.setSystemTime(new Date('2026-12-20T08:00:00Z'));
+    const later = renderApp(withPush(<PushCard />));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('button', { name: 'Meldingen aanzetten' })).not.toBeInTheDocument();
+    later.unmount();
+
+    // After seven days it comes back.
+    vi.setSystemTime(new Date('2026-12-21T08:00:01Z'));
+    renderApp(withPush(<PushCard />));
+    expect(await screen.findByRole('button', { name: 'Meldingen aanzetten' })).toBeInTheDocument();
   });
 });
