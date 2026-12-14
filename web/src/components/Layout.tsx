@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import type { Locale, Role } from '../api/types';
 import { useAuth, useUser } from '../auth/auth-context';
-import { isImmo } from '../auth/roles';
+import { isImmo, isOffice } from '../auth/roles';
 import { adminSectionsFor, useTestDataEnabled } from '../pages/admin/admin-shared';
 import { useApprovals } from '../pages/approvals';
 import { useI18n } from '../i18n/i18n-context';
 import type { MessageKey } from '../i18n/messages';
 import { useUnseenPlans } from './plan-changes';
 import { PhoneDialog } from './Contacts';
+import { PushButton } from './PushButton';
+import { PushProvider } from './PushProvider';
 import { ThemeToggle } from './ThemeToggle';
 
 type MenuItem = { to: string; key: MessageKey; icon: string };
@@ -72,98 +74,105 @@ export function Layout() {
   const countFor = (to: string): { n: number; text: string } | null =>
     to === '/my-day' ? { n: unseen, text: t('nav.unseen', { n: unseen }) } : to === '/approvals' ? { n: approvals, text: t('approvals.count', { n: approvals }) } : null;
 
+  // Push matters to the office (an installer closed their day) and to the installer (their plan changed).
+  const pushFor = isOffice(user.role) || user.role === 'INSTALLER';
+
   return (
-    <div className={`shell${open ? ' menu-open' : ''}`}>
-      <header className="mobile-bar">
-        <button type="button" className="icon-button menu-button" aria-expanded={open} aria-controls="sidebar" aria-label={t('nav.menu')} onClick={() => setOpen((o) => !o)}>
-          <span aria-hidden="true">☰</span>
-          {unseen > 0 && <span className="nav-dot" aria-hidden="true" />}
-        </button>
-        <NavLink to="/" className="brand">
-          <img src="/favicon.svg" alt="" width={26} height={26} />
-          <span>ImmoBoost</span>
-        </NavLink>
-      </header>
+    <PushProvider enabled={pushFor}>
+      <div className={`shell${open ? ' menu-open' : ''}`}>
+        <header className="mobile-bar">
+          <button type="button" className="icon-button menu-button" aria-expanded={open} aria-controls="sidebar" aria-label={t('nav.menu')} onClick={() => setOpen((o) => !o)}>
+            <span aria-hidden="true">☰</span>
+            {unseen > 0 && <span className="nav-dot" aria-hidden="true" />}
+          </button>
+          <NavLink to="/" className="brand">
+            <img src="/favicon.svg" alt="" width={26} height={26} />
+            <span>ImmoBoost</span>
+          </NavLink>
+          <PushButton planner={isOffice(user.role)} className="mobile-only" />
+        </header>
 
-      <aside id="sidebar" className="sidebar">
-        <NavLink to="/" className="brand">
-          <img src="/favicon.svg" alt="" width={28} height={28} />
-          <span>ImmoBoost</span>
-        </NavLink>
+        <aside id="sidebar" className="sidebar">
+          <NavLink to="/" className="brand">
+            <img src="/favicon.svg" alt="" width={28} height={28} />
+            <span>ImmoBoost</span>
+          </NavLink>
 
-        <div className="user-box">
-          <div className="avatar" aria-hidden="true">
-            {initials(user)}
+          <div className="user-box">
+            <div className="avatar" aria-hidden="true">
+              {initials(user)}
+            </div>
+            <div className="user-box-text">
+              <strong className="user-name">
+                {user.firstName} {user.lastName}
+              </strong>
+              <span className="user-role">{t(`role.${user.role}`)}</span>
+              <button type="button" className="btn btn-link small user-phone" onClick={() => setPhoneOpen(true)}>
+                📞 {user.phone || t('contacts.addPhone')}
+              </button>
+            </div>
           </div>
-          <div className="user-box-text">
-            <strong className="user-name">
-              {user.firstName} {user.lastName}
-            </strong>
-            <span className="user-role">{t(`role.${user.role}`)}</span>
-            <button type="button" className="btn btn-link small user-phone" onClick={() => setPhoneOpen(true)}>
-              📞 {user.phone || t('contacts.addPhone')}
+          {phoneOpen && <PhoneDialog onClose={() => setPhoneOpen(false)} />}
+          <div className="user-tools">
+            <select aria-label={t('common.language')} value={locale} onChange={(e) => setLocale(e.target.value as Locale)} className="locale">
+              <option value="nl">NL</option>
+              <option value="fr">FR</option>
+              <option value="en">EN</option>
+            </select>
+            <ThemeToggle />
+            <PushButton planner={isOffice(user.role)} className="desktop-only" />
+            <button
+              type="button"
+              className="btn btn-ghost small"
+              onClick={async () => {
+                await signOut();
+                navigate('/sign-in');
+              }}
+            >
+              {t('auth.signOut')}
             </button>
           </div>
-        </div>
-        {phoneOpen && <PhoneDialog onClose={() => setPhoneOpen(false)} />}
-        <div className="user-tools">
-          <select aria-label={t('common.language')} value={locale} onChange={(e) => setLocale(e.target.value as Locale)} className="locale">
-            <option value="nl">NL</option>
-            <option value="fr">FR</option>
-            <option value="en">EN</option>
-          </select>
-          <ThemeToggle />
-          <button
-            type="button"
-            className="btn btn-ghost small"
-            onClick={async () => {
-              await signOut();
-              navigate('/sign-in');
-            }}
-          >
-            {t('auth.signOut')}
-          </button>
-        </div>
 
-        <nav className="side-nav" aria-label={t('nav.main')}>
-          {menuFor(user.role).map((item) => {
-            const count = countFor(item.to);
-            return (
-              <NavLink key={item.to} to={item.to} className={linkClass}>
-                <span className="nav-icon" aria-hidden="true">
-                  {item.icon}
-                </span>
-                {t(item.key)}
-                {count && count.n > 0 && (
-                  <span className="nav-count" title={count.text}>
-                    <span aria-hidden="true">{count.n}</span>
-                    <span className="visually-hidden">{count.text}</span>
+          <nav className="side-nav" aria-label={t('nav.main')}>
+            {menuFor(user.role).map((item) => {
+              const count = countFor(item.to);
+              return (
+                <NavLink key={item.to} to={item.to} className={linkClass}>
+                  <span className="nav-icon" aria-hidden="true">
+                    {item.icon}
                   </span>
-                )}
-              </NavLink>
-            );
-          })}
-        </nav>
-
-        {admin.length > 0 && (
-          <nav className="side-nav" aria-labelledby="side-nav-admin">
-            <h2 id="side-nav-admin" className="side-nav-heading">
-              <span aria-hidden="true">⚙️</span> {t('nav.admin')}
-            </h2>
-            {admin.map((s) => (
-              <NavLink key={s.path} to={`/admin/${s.path}`} className={linkClass}>
-                {t(s.key)}
-              </NavLink>
-            ))}
+                  {t(item.key)}
+                  {count && count.n > 0 && (
+                    <span className="nav-count" title={count.text}>
+                      <span aria-hidden="true">{count.n}</span>
+                      <span className="visually-hidden">{count.text}</span>
+                    </span>
+                  )}
+                </NavLink>
+              );
+            })}
           </nav>
-        )}
-      </aside>
 
-      <div className="sidebar-backdrop" aria-hidden="true" onClick={() => setOpen(false)} />
+          {admin.length > 0 && (
+            <nav className="side-nav" aria-labelledby="side-nav-admin">
+              <h2 id="side-nav-admin" className="side-nav-heading">
+                <span aria-hidden="true">⚙️</span> {t('nav.admin')}
+              </h2>
+              {admin.map((s) => (
+                <NavLink key={s.path} to={`/admin/${s.path}`} className={linkClass}>
+                  {t(s.key)}
+                </NavLink>
+              ))}
+            </nav>
+          )}
+        </aside>
 
-      <main className="content">
-        <Outlet />
-      </main>
-    </div>
+        <div className="sidebar-backdrop" aria-hidden="true" onClick={() => setOpen(false)} />
+
+        <main className="content">
+          <Outlet />
+        </main>
+      </div>
+    </PushProvider>
   );
 }

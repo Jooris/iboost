@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { api, ApiError } from './api/client';
 
 /**
@@ -49,12 +49,16 @@ export type PushState = 'hidden' | 'unsupported' | 'ios-install' | 'denied' | 'o
  * off. Turning on asks the browser's permission, so call `enable` straight from a click (iOS
  * only asks then). A device that is on tells the server again on every visit, so the server
  * keeps it after a reinstall or when someone else signed in on it.
+ *
+ * The layout holds it once (`PushProvider`), for the 🔔 button and the card on "My day" alike;
+ * read it with `usePush`. `enabled`: false for whom push means nothing, who then sees nothing.
  */
-export function usePush() {
+export function usePushState(enabled = true) {
   const key = useQuery({
     queryKey: ['push', 'public-key'],
     queryFn: () => api.get<{ publicKey: string | null }>('/push/public-key'),
     staleTime: Infinity,
+    enabled,
   });
   const publicKey = key.data?.publicKey ?? null;
   const [support] = useState(pushSupport);
@@ -110,10 +114,24 @@ export function usePush() {
   const state: PushState = !publicKey ? 'hidden' : support !== 'supported' ? support : status === 'checking' ? 'hidden' : status;
   return {
     state,
+    /** Never set on this device: off, and the browser has never asked. */
+    fresh: state === 'off' && Notification.permission === 'default',
     /** Asks permission now (from the click), then subscribes. */
     enable: () => enable.mutate(Notification.requestPermission()),
     disable: () => disable.mutate(),
     busy: enable.isPending || disable.isPending,
     error: enable.error ?? disable.error,
   };
+}
+
+export type Push = ReturnType<typeof usePushState>;
+
+const nothing = () => undefined;
+const HIDDEN: Push = { state: 'hidden', fresh: false, enable: nothing, disable: nothing, busy: false, error: null };
+
+export const PushContext = createContext<Push | null>(null);
+
+/** Push on this device, as the layout's `PushProvider` holds it; hidden outside one. */
+export function usePush(): Push {
+  return useContext(PushContext) ?? HIDDEN;
 }

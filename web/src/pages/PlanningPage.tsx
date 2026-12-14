@@ -10,7 +10,6 @@ import { DatePicker } from '../components/DatePicker';
 import { DetailPanel } from '../components/DetailPanel';
 import { Checkbox } from '../components/form';
 import { InstallerFilter } from '../components/InstallerFilter';
-import { PushCard } from '../components/PushCard';
 import { availability, useHiddenInstallers, type Availability, type InstallerRow } from '../components/installers';
 import { WarningDialog } from '../components/PlanEdits';
 import { usePlanEdits, useWarningLines } from '../components/plan-edits';
@@ -379,7 +378,6 @@ export function PlanningPage() {
         <Tile icon="🔁" label={t('plan.tile.changes')} value={changes.data?.length ?? 0} attention={(changes.data?.length ?? 0) > 0} />
       </div>
 
-      <PushCard planner />
       <PlanningChanges changes={changes.data ?? []} error={changes.error} onReview={review} />
 
       {result && <RunResult result={result} jobs={toPlan} onClose={() => setResult(null)} />}

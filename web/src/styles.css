@@ -588,8 +588,29 @@ button.date-nav-label:hover, button.date-nav-label[aria-expanded='true'] { backg
 .my-day-summary { margin: 0; text-align: center; }
 .push-card > p { margin: 0 0 0.75rem; }
 .push-card > p:last-child { margin-bottom: 0; }
-@media (max-width: 800px) { .push-card > .btn { width: 100%; } }
-.push-on { text-align: center; }
+.push-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+@media (max-width: 800px) { .push-actions .btn-primary { width: 100%; } }
+.push-on, .push-note { text-align: center; }
+.push-note { margin: 0; }
+
+/* The 🔔 button by the user: in the sidebar the panel opens in its own row below the tools; in the
+   mobile bar it drops down under the button. */
+.push-bell { position: relative; font-size: 1.2rem; min-width: 40px; min-height: 36px; }
+.push-panel {
+  display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-start; padding: 0.75rem;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);
+}
+.push-panel p { margin: 0; }
+.push-panel .alert { align-self: stretch; }
+.push-button.desktop-only { display: contents; }
+.push-button.desktop-only .push-panel { flex-basis: 100%; margin-top: 0.25rem; }
+.push-button.mobile-only { display: none; }
+@media (max-width: 800px) {
+  .push-button.desktop-only { display: none; }
+  .push-button.mobile-only { display: block; position: relative; margin-left: auto; }
+  .push-button.mobile-only .push-bell { min-width: 44px; min-height: 44px; }
+  .push-button.mobile-only .push-panel { position: absolute; right: 0; top: calc(100% + 0.4rem); width: min(20rem, calc(100vw - 1rem)); z-index: 1001; }
+}
 .day-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
 .day-mark { color: var(--muted); font-weight: 600; font-size: 0.9rem; padding: 0 0.25rem; }
 .day-mark span { color: var(--accent-text); font-variant-numeric: tabular-nums; }
