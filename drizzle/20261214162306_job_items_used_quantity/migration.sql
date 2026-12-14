@@ -1,0 +1,1 @@
+ALTER TABLE "job_items" ADD COLUMN "used_quantity" double precision;

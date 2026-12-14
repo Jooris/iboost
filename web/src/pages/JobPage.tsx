@@ -13,6 +13,8 @@ import { JobHead, JobHistory, JobMaterials, JobPhotos, JobSign } from '../compon
 import { MapView } from '../components/MapView';
 import { PriceBreakdown } from '../components/JobPriceView';
 import { Button, Dialog, ErrorMessage, Field, Loading } from '../components/ui';
+import { UsedMaterialsForm } from '../components/UsedMaterials';
+import { clearDraft, materialsOf, type UsedItem } from '../components/used-materials';
 import { useI18n } from '../i18n/i18n-context';
 
 export function JobPage() {
@@ -24,6 +26,8 @@ export function JobPage() {
   const job = useQuery({ queryKey: ['job', id], queryFn: () => api.get<JobDetail>(`/jobs/${id}`) });
   const next = useQuery({ queryKey: ['job', id, 'next'], queryFn: () => api.get<NextStatus[]>(`/jobs/${id}/next-statuses`) });
   const [choice, setChoice] = useState<NextStatus | null>(null);
+  /** "Klaar" on a job with materials: the checklist of what was used comes first. */
+  const [finishing, setFinishing] = useState<NextStatus | null>(null);
   const [comment, setComment] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -34,11 +38,13 @@ export function JobPage() {
     queryClient.invalidateQueries({ queryKey: ['project'] });
   };
   const change = useMutation({
-    mutationFn: (s: { toStatusId: string; comment?: string }) =>
+    mutationFn: (s: { toStatusId: string; comment?: string; usedItems?: UsedItem[] }) =>
       api.post(`/jobs/${id}/status`, { ...s, expectedFromStatusId: job.data?.statusId }),
-    onSuccess: () => {
+    onSuccess: (_, s) => {
       setChoice(null);
+      setFinishing(null);
       setComment('');
+      if (s.usedItems) clearDraft(id);
       refresh();
     },
   });
@@ -88,7 +94,8 @@ export function JobPage() {
   };
 
   const choose = (s: NextStatus) => {
-    if (s.requiresComment) setChoice(s);
+    if (kindOf(s) === 'done' && materialsOf(j.items).length > 0) setFinishing(s);
+    else if (s.requiresComment) setChoice(s);
     else change.mutate({ toStatusId: s.toStatusId });
   };
 
@@ -216,6 +223,24 @@ export function JobPage() {
             </Button>
           </div>
         </form>
+      </Dialog>
+
+      <Dialog title={t('used.title')} open={!!finishing} onClose={() => setFinishing(null)}>
+        {finishing && (
+          <UsedMaterialsForm
+            job={j}
+            busy={change.isPending}
+            onCancel={() => setFinishing(null)}
+            onConfirm={(usedItems) => change.mutate({ toStatusId: finishing.toStatusId, usedItems, ...(finishing.requiresComment ? { comment } : {}) })}
+          >
+            {finishing.requiresComment && (
+              <Field label={t('jobs.comment')}>
+                <textarea rows={3} required value={comment} onChange={(e) => setComment(e.target.value)} />
+              </Field>
+            )}
+            <ErrorMessage error={change.error} />
+          </UsedMaterialsForm>
+        )}
       </Dialog>
     </section>
   );

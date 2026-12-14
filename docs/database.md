@@ -423,6 +423,7 @@ erDiagram
         uuid item_id FK "to items"
         material_direction direction
         float quantity
+        float used_quantity
     }
 ```
 
@@ -433,7 +434,7 @@ erDiagram
 | `jobs` | Work to do: install, service, sticker, remove. Has a status, deadline, estimated minutes, the installer who did it, and optionally a job it waits for. |
 | `job_status_history` | Every status change of a job: who, when, comment, automatic or not. |
 | `job_photos` | Photos of the work. The file itself is in storage (`storage_key`), not in the database. |
-| `job_items` | Materials and tools for a job: to bring (`OUT`) or to bring back (`IN`). |
+| `job_items` | Materials and tools for a job: to bring (`OUT`) or to bring back (`IN`). `quantity` is the plan; `used_quantity` what the installer confirmed when finishing (null = not confirmed, the plan counts; 0 = not used). A material used without being planned is a line with `quantity` 0. |
 
 ## Catalogue
 

@@ -156,7 +156,8 @@ export class StockService {
   /**
    * Books the materials of a job the installer just finished: install materials go from the van to
    * the site, materials brought back go from the site to the van, materials of other jobs (sticker,
-   * repair parts) are used up. Tools don't move. Booked once per job, even if the work is redone.
+   * repair parts) are used up. Tools don't move. The quantities are what the installer confirmed
+   * (job_items.used_quantity), else the plan. Booked once per job, even if the work is redone.
    */
   async recordJobExecution(tx: Tx, jobId: string, performedById: string | null): Promise<void> {
     if ((await tx.$count(stockMovements, eq(stockMovements.jobId, jobId))) > 0) return;
@@ -165,11 +166,18 @@ export class StockService {
       .from(jobs)
       .innerJoin(jobTypes, eq(jobTypes.id, jobs.typeId))
       .where(eq(jobs.id, jobId));
-    const lines = await tx
-      .select({ itemId: jobItems.itemId, direction: jobItems.direction, quantity: jobItems.quantity })
-      .from(jobItems)
-      .innerJoin(items, eq(items.id, jobItems.itemId))
-      .where(and(eq(jobItems.jobId, jobId), eq(items.kind, 'MATERIAL')));
+    // What the installer confirmed, else the plan; nothing to book for a line of 0.
+    const lines = (
+      await tx
+        .select({
+          itemId: jobItems.itemId,
+          direction: jobItems.direction,
+          quantity: sql<number>`coalesce(${jobItems.usedQuantity}, ${jobItems.quantity})`.mapWith(Number),
+        })
+        .from(jobItems)
+        .innerJoin(items, eq(items.id, jobItems.itemId))
+        .where(and(eq(jobItems.jobId, jobId), eq(items.kind, 'MATERIAL')))
+    ).filter((l) => l.quantity > 0);
     if (lines.length === 0) return;
 
     const [van] = job.installerId

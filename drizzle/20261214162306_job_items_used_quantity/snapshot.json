@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "3732ac7b-4c79-49d4-b6f4-c0e1b1ff0e4b",
+  "prevIds": [
+    "fead0d88-eaf6-4933-9ac8-1d06b346c77b"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "job_items",
+        "used_quantity"
+      ],
+      "writes": [
+        "s|col|public.job_items.used_quantity",
+        "n|col|public.job_items.used_quantity",
+        "e|col|public.job_items.used_quantity"
+      ],
+      "reads": [
+        "n|tbl|public.job_items",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "job_items",
+        "name": "used_quantity",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

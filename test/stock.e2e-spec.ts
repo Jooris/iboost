@@ -201,6 +201,11 @@ describe('Catalog, fleet and stock (e2e)', () => {
       await t.http().put(`/api/jobs/${install}/items`).set('Cookie', planner).send([]).expect(409);
       const movements = (await t.http().get(`/api/stock/movements?jobId=${install}`).set('Cookie', planner)).body;
       expect(movements).toHaveLength(2);
+
+      // Finished without a confirmed list: the plan was booked, nothing deviates.
+      const done = (await t.http().get(`/api/jobs/${install}`).set('Cookie', planner)).body;
+      expect(done.items.map((i: { usedQuantity: number | null }) => i.usedQuantity)).toEqual([null, null, null]);
+      expect(done.materialDeviates).toBe(false);
     });
 
     it('brings materials back to the van on removal', async () => {
@@ -210,6 +215,95 @@ describe('Catalog, fleet and stock (e2e)', () => {
       expect(await level(await siteLoc(), panelId)).toBe(0);
       expect(await level(vanLoc, blockId)).toBe(8);
       expect(await level(vanLoc, panelId)).toBe(2);
+    });
+  });
+
+  describe('the installer confirms what was used', () => {
+    let projectId: string, tapeId: string, otherPanelId: string;
+    type Line = { itemId: string; direction: string; quantity: number; usedQuantity: number | null; sku: string };
+    const finish = (jobId: string, body: object, cookie = installer) =>
+      t
+        .http()
+        .post(`/api/jobs/${jobId}/status`)
+        .set('Cookie', cookie)
+        .send({ toStatusId: status('FINISHED'), ...body });
+    const start = async (jobId: string) => {
+      await t.http().post(`/api/jobs/${jobId}/status`).set('Cookie', planner).send({ toStatusId: status('PLANNED') }).expect(200);
+      await t.db.update(s.jobs).set({ assignedInstallerId: installerId, plannedDate: '2026-12-09' }).where(eq(s.jobs.id, jobId));
+      await t.http().post(`/api/jobs/${jobId}/status`).set('Cookie', installer).send({ toStatusId: status('IN_PROGRESS') }).expect(200);
+      await t.db.insert(s.jobPhotos).values({ jobId, storageKey: `p/${jobId}.jpg`, contentType: 'image/jpeg', uploadedById: installerId });
+    };
+    const lastJob = async () => (await t.http().get(`/api/projects/${projectId}`).set('Cookie', agent)).body.jobs.at(-1).id as string;
+    const movements = async (jobId: string) =>
+      ((await t.http().get(`/api/stock/movements?jobId=${jobId}`).set('Cookie', planner)).body as { itemId: string; quantity: number; fromLocationId: string | null; toLocationId: string | null }[])
+        .map((m) => `${m.quantity} ${m.itemId === blockId ? 'BLOCK' : m.itemId === panelId ? 'A-PANEL' : m.itemId === tapeId ? 'TAPE' : m.itemId}`)
+        .sort();
+
+    beforeAll(async () => {
+      tapeId = (await t.http().post('/api/items').set('Cookie', admin).send({ sku: 'TAPE', name: 'Tape', kind: 'MATERIAL', unitPriceCents: 150 }).expect(201)).body.id;
+      otherPanelId = (await t.db.select().from(s.items).where(eq(s.items.sku, 'B-PANEL')))[0].id;
+      projectId = (
+        await t
+          .http()
+          .post('/api/projects')
+          .set('Cookie', agent)
+          .send({ street: 'Veldstraat', houseNumber: '2', postalCode: '9000', city: 'Gent', purposeId: ref('purposes', 'FOR_SALE'), realEstateTypeId: ref('real-estate-types', 'HOUSE') })
+          .expect(201)
+      ).body.id;
+      await t
+        .http()
+        .post(`/api/projects/${projectId}/advertisements`)
+        .set('Cookie', agent)
+        .send({ typeId: ref('advertisement-types', 'BILLBOARD'), productItemId: panelId, methodId, groundTypeId: ref('ground-types', 'PAVEMENT') })
+        .expect(201);
+    });
+
+    it('refuses the list on another move, tools, other companies’ materials and other installers’ jobs', async () => {
+      const install = await lastJob();
+      await t.http().post(`/api/jobs/${install}/status`).set('Cookie', planner).send({ toStatusId: status('PLANNED'), usedItems: [] }).expect(400);
+      await start(install);
+
+      await finish(install, { usedItems: [{ itemId: drillId, direction: 'OUT', quantity: 1 }] }).expect(400);
+      await finish(install, { usedItems: [{ itemId: otherPanelId, direction: 'OUT', quantity: 1 }] }).expect(400);
+      await finish(install, { usedItems: [{ itemId: blockId, direction: 'OUT', quantity: -1 }] }).expect(400);
+      await finish(install, { usedItems: [{ itemId: blockId, direction: 'OUT', quantity: 1 }] }, otherInstaller).expect(404);
+      expect(await movements(install)).toEqual([]);
+    });
+
+    it('books the confirmed quantities and an added material, and keeps the plan beside them', async () => {
+      const install = await lastJob();
+      const vanBlocks = await level(vanLoc, blockId);
+      await finish(install, {
+        usedItems: [
+          { itemId: blockId, direction: 'OUT', quantity: 3 },
+          { itemId: panelId, direction: 'OUT', quantity: 1 },
+          { itemId: tapeId, direction: 'OUT', quantity: 2 },
+        ],
+      }).expect(200);
+
+      expect(await movements(install)).toEqual(['1 A-PANEL', '2 TAPE', '3 BLOCK']);
+      expect(await level(vanLoc, blockId)).toBe(vanBlocks - 3);
+
+      const job = (await t.http().get(`/api/jobs/${install}`).set('Cookie', planner)).body;
+      const lines = Object.fromEntries((job.items as Line[]).map((l) => [l.sku, [l.quantity, l.usedQuantity]]));
+      expect(lines).toEqual({ BLOCK: [4, 3], 'A-PANEL': [1, 1], TAPE: [0, 2], DRILL: [1, null] });
+      expect(job.materialDeviates).toBe(true);
+      const list = (await t.http().get(`/api/jobs?phases=WORK_DONE&projectId=${projectId}`).set('Cookie', planner)).body.items;
+      expect(list[0].materialDeviates).toBe(true);
+
+      // Billing keeps the plan: the added tape is not a material line of the price.
+      expect(job.price.materials.map((m: { sku: string }) => m.sku)).not.toContain('TAPE');
+    });
+
+    it('books what was brought back; a planned line left out of the list was not used', async () => {
+      await t.http().post(`/api/projects/${projectId}/close`).set('Cookie', agent).expect(200);
+      const removal = await lastJob();
+      await start(removal);
+      await finish(removal, { usedItems: [{ itemId: blockId, direction: 'IN', quantity: 2 }] }).expect(200);
+      expect(await movements(removal)).toEqual(['2 BLOCK']);
+      const job = (await t.http().get(`/api/jobs/${removal}`).set('Cookie', planner)).body;
+      const lines = Object.fromEntries((job.items as Line[]).map((l) => [l.sku, [l.direction, l.quantity, l.usedQuantity]]));
+      expect(lines).toMatchObject({ BLOCK: ['IN', 4, 2], 'A-PANEL': ['IN', 1, 0] });
     });
   });
 });
