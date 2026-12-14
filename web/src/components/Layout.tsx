@@ -34,7 +34,19 @@ function menuFor(role: Role): MenuItem[] {
 
 const linkClass = ({ isActive }: { isActive: boolean }) => (isActive ? 'nav-item active' : 'nav-item');
 
-const initials = (u: { firstName: string; lastName: string }) => `${u.firstName.charAt(0)}${u.lastName.charAt(0)}`.toUpperCase();
+const ADMIN_OPEN_KEY = 'sidebar.adminOpen';
+
+const isAdminPath = (path: string) => path === '/admin' || path.startsWith('/admin/');
+
+function readAdminOpen(): boolean {
+  try {
+    return localStorage.getItem(ADMIN_OPEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+const initials =(u: { firstName: string; lastName: string }) => `${u.firstName.charAt(0)}${u.lastName.charAt(0)}`.toUpperCase();
 
 /**
  * The shell of every signed-in page: a sidebar with the user, the menu of their role and the
@@ -51,10 +63,24 @@ export function Layout() {
 
   // Another page opened, by the menu or any other link: fold the menu away again (narrow screens
   // only show it on demand). Adjusted while rendering, as React advises, rather than in an effect.
+  // The administration group: folded by default, open on an administration page; a choice the
+  // user makes with its button is remembered.
+  const [adminOpen, setAdminOpen] = useState(() => isAdminPath(pathname) || readAdminOpen());
+  const toggleAdmin = () => {
+    const next = !adminOpen;
+    setAdminOpen(next);
+    try {
+      localStorage.setItem(ADMIN_OPEN_KEY, next ? '1' : '0');
+    } catch {
+      // Private mode: the choice lasts as long as the page.
+    }
+  };
+
   const [shownPath, setShownPath] = useState(pathname);
   if (shownPath !== pathname) {
     setShownPath(pathname);
     setOpen(false);
+    if (isAdminPath(pathname)) setAdminOpen(true);
   }
 
   useEffect(() => {
@@ -154,15 +180,31 @@ export function Layout() {
           </nav>
 
           {admin.length > 0 && (
-            <nav className="side-nav" aria-labelledby="side-nav-admin">
-              <h2 id="side-nav-admin" className="side-nav-heading">
-                <span aria-hidden="true">⚙️</span> {t('nav.admin')}
+            <nav className="side-nav" aria-label={t('nav.admin')}>
+              <h2 className="side-nav-heading">
+                <button
+                  type="button"
+                  className="side-nav-toggle"
+                  aria-expanded={adminOpen}
+                  aria-controls="side-nav-admin"
+                  aria-label={t(adminOpen ? 'nav.adminClose' : 'nav.adminOpen')}
+                  onClick={toggleAdmin}
+                >
+                  <span aria-hidden="true">⚙️</span> {t('nav.admin')}
+                  <span className="side-nav-caret" aria-hidden="true">
+                    {adminOpen ? '▾' : '▸'}
+                  </span>
+                </button>
               </h2>
-              {admin.map((s) => (
-                <NavLink key={s.path} to={`/admin/${s.path}`} className={linkClass}>
-                  {t(s.key)}
-                </NavLink>
-              ))}
+              <div id="side-nav-admin" className={`side-nav-group${adminOpen ? '' : ' collapsed'}`} inert={!adminOpen} aria-hidden={!adminOpen}>
+                <div className="side-nav-group-inner">
+                  {admin.map((s) => (
+                    <NavLink key={s.path} to={`/admin/${s.path}`} className={linkClass}>
+                      {t(s.key)}
+                    </NavLink>
+                  ))}
+                </div>
+              </div>
             </nav>
           )}
         </aside>
