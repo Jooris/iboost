@@ -162,7 +162,7 @@ describe('planner: changing plans by hand', () => {
     expect(started).toHaveAttribute('draggable', 'false');
     expect(open).toHaveAttribute('draggable', 'true');
     expect(within(started as HTMLElement).getByRole('img', { name: 'Vergrendeld' })).toBeInTheDocument();
-    expect(started).toHaveAttribute('title', 'Het werk aan deze stop is gestart: je kan hem niet meer verplaatsen.');
+    expect(started).toHaveAttribute('title', expect.stringContaining('Het werk aan deze stop is gestart: je kan hem niet meer verplaatsen.'));
 
     await userEvent.click(screen.getByRole('button', { name: 'Kerkstraat p1, 9000 Gent' }));
     expect(await screen.findByText(/Het werk aan deze stop is gestart/, { selector: 'p' })).toBeInTheDocument();

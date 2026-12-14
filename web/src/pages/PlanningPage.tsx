@@ -14,6 +14,7 @@ import { PushCard } from '../components/PushCard';
 import { availability, useHiddenInstallers, type Availability, type InstallerRow } from '../components/installers';
 import { WarningDialog } from '../components/PlanEdits';
 import { usePlanEdits, useWarningLines } from '../components/plan-edits';
+import { PlanLegend } from '../components/PlanLegend';
 import { PlanStops } from '../components/PlanStops';
 import { RouteMinimap } from '../components/RouteMinimap';
 import { StopPanel } from '../components/StopPanel';
@@ -389,6 +390,8 @@ export function PlanningPage() {
           {t('plan.edit.saving')}
         </div>
       )}
+
+      <PlanLegend week={week} />
 
       <div className={`plan-board${edits.busy ? ' saving' : ''}`}>
         <ToPlan

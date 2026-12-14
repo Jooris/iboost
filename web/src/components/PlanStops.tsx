@@ -4,6 +4,7 @@ import type { DayPlan, PlanStop } from '../api/types';
 import { formatAddress } from '../format';
 import { useI18n } from '../i18n/i18n-context';
 import { JobLink } from './DetailLink';
+import { effectClass, effectLabel, effectsOf, multiStripe, stopEffect } from './effects';
 import { navigationUrl } from './map';
 import { loadLine, minuteOfDay, stopLocked, timeWindow } from './plan';
 import { StatusBadge } from './ui';
@@ -47,10 +48,6 @@ export function PlanStops({ plan, start, end, scale = 1.3, flow, showNavigation,
   const place = (from: number, to: number, min: number): CSSProperties =>
     ({ top: (from - top) * scale, ['--h' as string]: `${Math.max((to - from) * scale, min)}px` }) as CSSProperties;
 
-  const effectOf = (stop: PlanStop) => {
-    const effects = new Set(stop.jobs.map((j) => config.row('job-types', j.typeId)?.effect ?? 'OTHER'));
-    return effects.size === 1 ? [...effects][0] : 'MULTI';
-  };
 
   return (
     <ol className={`tl-col${flow ? ' tl-flow' : ''}${draft ? ' tl-draft' : ''}`} style={flow ? undefined : { height: (bottom - top) * scale + 12 }}>
@@ -125,9 +122,15 @@ export function PlanStops({ plan, start, end, scale = 1.3, flow, showNavigation,
         };
         const address = stop.project ? formatAddress(stop.project) : '';
         const locked = !!onDragStart && stopLocked(plan, stop);
+        // The colour says what the work does; the tooltip names the kinds, so a mixed stop says which.
+        const effects = effectsOf(stop.jobs.map((j) => config.row('job-types', j.typeId)?.effect));
+        const effect = stopEffect(effects);
+        const kinds = effects.length > 0 && t('plan.stop.kinds', { list: effects.map((e) => t(effectLabel(stopEffect([e])))).join(', ') });
+        const dragHint = onDragStart && (locked ? t(plan.status === 'DONE' ? 'plan.edit.lockedDone' : 'plan.edit.lockedStarted') : t('plan.edit.dragStop'));
+        const style = place(arrival, departure, 34);
+        if (effect === 'MULTI') (style as Record<string, string>)['--eff-stripe'] = multiStripe(effects);
         const drag = onDragStart && {
           draggable: !locked,
-          title: locked ? t(plan.status === 'DONE' ? 'plan.edit.lockedDone' : 'plan.edit.lockedStarted') : t('plan.edit.dragStop'),
           ...(!locked && {
             onDragStart: (e: DragEvent<HTMLLIElement>) => {
               e.dataTransfer?.setData('text/plain', stop.id);
@@ -141,9 +144,10 @@ export function PlanStops({ plan, start, end, scale = 1.3, flow, showNavigation,
           drive,
           <li
             key={stop.id}
-            className={`tl-item tl-blk eff-${effectOf(stop).toLowerCase()}${onSelect ? ' tl-selectable' : ''}${selectedId === stop.id ? ' selected' : ''}${locked ? ' tl-locked' : ''}${draggingId === stop.id ? ' dragging' : ''}`}
-            style={place(arrival, departure, 34)}
+            className={`tl-item tl-blk ${effectClass(effect)}${onSelect ? ' tl-selectable' : ''}${selectedId === stop.id ? ' selected' : ''}${locked ? ' tl-locked' : ''}${draggingId === stop.id ? ' dragging' : ''}`}
+            style={style}
             tabIndex={0}
+            title={[kinds, dragHint].filter(Boolean).join('\n') || undefined}
             {...select}
             {...drag}
           >
