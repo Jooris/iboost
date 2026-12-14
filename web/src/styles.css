@@ -741,3 +741,6 @@ td.minus { color: var(--danger); }
 .row-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
 .danger-text { color: var(--danger); }
 .statement-imports li { font-size: 0.9rem; padding: 0.15rem 0; }
+.transfer { margin-top: 1.5rem; }
+.transfer-actions { justify-content: flex-start; }
+.transfer-keys { margin: 0.25rem 0 0; padding-left: 1.2rem; max-height: 12rem; overflow: auto; font-size: 0.9rem; }

@@ -28,6 +28,7 @@ import { PricingModule } from './pricing/pricing.module.js';
 import { ProjectsModule } from './projects/projects.module.js';
 import { StockModule } from './stock/stock.module.js';
 import { TestDataModule } from './test-data/test-data.module.js';
+import { TransferModule } from './transfer/transfer.module.js';
 import { UsersModule } from './users/users.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
@@ -76,6 +77,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     PhotosModule,
     PricingModule,
     InvoicingModule,
+    TransferModule,
     // TEMPORARY: test data generator, only active with TEST_DATA_ENABLED=true.
     TestDataModule,
     // Distributed tracing, auto-correlated logs, request/job metrics, error

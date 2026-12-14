@@ -12,6 +12,7 @@ import { today } from '../../dates';
 import { euros } from '../../format';
 import { useI18n } from '../../i18n/i18n-context';
 import { InvoiceDialog, InvoiceListView, LateView, PaymentsView, ToInvoiceView } from './InvoicingViews';
+import { TransferCard } from '../../components/TransferCard';
 
 const useCompanies = () => useQuery({ queryKey: ['companies'], queryFn: () => api.get<Company[]>('/immo-companies') });
 
@@ -94,6 +95,7 @@ export function PricingAdmin() {
           }}
         />
       )}
+      <TransferCard section="pricing" />
     </section>
   );
 }

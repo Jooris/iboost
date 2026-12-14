@@ -8,6 +8,7 @@ import { emptyLabels, useFormState, useLabelled } from '../../components/form-st
 import { Button, Dialog, Empty, ErrorMessage, Field, Inactive, Loading } from '../../components/ui';
 import { euros } from '../../format';
 import { useI18n } from '../../i18n/i18n-context';
+import { TransferCard } from '../../components/TransferCard';
 
 
 // ---------------------------------------------------------------- items
@@ -98,6 +99,7 @@ export function ItemsAdmin() {
           }}
         />
       )}
+      <TransferCard section="items" />
     </section>
   );
 }
@@ -247,6 +249,7 @@ export function MethodsAdmin() {
           }}
         />
       )}
+      <TransferCard section="methods" />
     </section>
   );
 }
