@@ -65,6 +65,13 @@ export const dayPlanChangeKind = pgEnum('day_plan_change_kind', ['STOP_ADDED', '
 /** What an installer's own change did to their day, for the planner's "planning changes" list. */
 export const planningChangeKind = pgEnum('planning_change_kind', ['NOT_COMPLETED', 'TAKEN_FROM_BACKLOG', 'REMOVED_BY_INSTALLER']);
 export const invoiceStatus = pgEnum('invoice_status', ['DRAFT', 'ISSUED', 'PAID', 'CANCELLED']);
+/** Where a payment was learnt from: typed by an admin, a CODA bank statement, or (later) a bank API. */
+export const paymentSource = pgEnum('payment_source', ['MANUAL', 'CODA', 'BANK_API']);
+/**
+ * What the matcher made of a payment: on an invoice for its exact open amount, on an invoice for
+ * another amount (too little or too much), on no invoice yet, or set aside by an admin.
+ */
+export const paymentMatch = pgEnum('payment_match', ['MATCHED', 'DEVIATING', 'UNMATCHED', 'IGNORED']);
 /** How a device gets notifications: Web Push from the browser; native app tokens (FCM, APNs) later. */
 export const pushSubscriptionKind = pgEnum('push_subscription_kind', ['webpush']);
 
@@ -950,10 +957,14 @@ export const invoices = pgTable(
     issuedAt: timestamp('issued_at', { withTimezone: true }),
     dueDate: date('due_date', { mode: 'string' }),
     paidAt: timestamp('paid_at', { withTimezone: true }),
+    /** Belgian structured communication (12 digits, last two the mod 97 check), set when issued. */
+    structuredReference: text('structured_reference').unique(),
+    /** Sum of the payments on it. */
+    paidCents: integer('paid_cents').notNull().default(0),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index('invoices_company_idx').on(t.immoCompanyId, t.periodStart)],
+  (t) => [index('invoices_company_idx').on(t.immoCompanyId, t.periodStart), index('invoices_status_due_idx').on(t.status, t.dueDate)],
 );
 
 export const invoiceLines = pgTable(
@@ -973,6 +984,72 @@ export const invoiceLines = pgTable(
     lineTotalCents: integer('line_total_cents').notNull(),
   },
   (t) => [index('invoice_lines_invoice_idx').on(t.invoiceId)],
+);
+
+/**
+ * Money received: incoming bank transfers (from a CODA statement or, later, a bank API) and
+ * payments an admin registers by hand. The matcher puts each on the invoice its structured
+ * communication names; the invoice's paidCents is the sum of its payments.
+ */
+export const payments = pgTable(
+  'payments',
+  {
+    id: id(),
+    invoiceId: uuid('invoice_id').references(() => invoices.id),
+    amountCents: integer('amount_cents').notNull(),
+    valueDate: date('value_date', { mode: 'string' }).notNull(),
+    /** The structured communication as 12 digits, when the payer used one. */
+    structuredReference: text('structured_reference'),
+    /** Free communication, as the bank gave it. */
+    communication: text(),
+    counterpartyName: text('counterparty_name'),
+    counterpartyAccount: text('counterparty_account'),
+    /** The bank's own id of the transaction, so importing the same statement twice adds nothing. */
+    bankReference: text('bank_reference').unique(),
+    source: paymentSource().notNull(),
+    match: paymentMatch().notNull(),
+    note: text(),
+    createdById: uuid('created_by_id').references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index('payments_invoice_idx').on(t.invoiceId), index('payments_match_idx').on(t.match)],
+);
+
+/** Each bank statement read: uploaded by an admin or picked up from the inbox, and what it gave. */
+export const bankStatementImports = pgTable('bank_statement_imports', {
+  id: id(),
+  filename: text().notNull(),
+  /** UPLOAD: by an admin on the payments screen; INBOX: picked up by the scheduled import. */
+  source: text().notNull(),
+  found: integer().notNull().default(0),
+  duplicates: integer().notNull().default(0),
+  matched: integer().notNull().default(0),
+  deviating: integer().notNull().default(0),
+  unmatched: integer().notNull().default(0),
+  /** Why the file couldn't be read; it is then moved to failed/. */
+  error: text(),
+  importedById: uuid('imported_by_id').references(() => users.id),
+  importedAt: timestamp('imported_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Payment reminders sent for an overdue invoice, oldest first: the late invoices' history. */
+export const invoiceReminders = pgTable(
+  'invoice_reminders',
+  {
+    id: id(),
+    invoiceId: uuid('invoice_id')
+      .notNull()
+      .references(() => invoices.id, { onDelete: 'cascade' }),
+    /** 1 for the first reminder, 2 for the second… */
+    level: smallint().notNull(),
+    sentTo: text('sent_to').notNull(),
+    /** What was still due when it was sent. */
+    openCents: integer('open_cents').notNull(),
+    note: text(),
+    sentById: uuid('sent_by_id').references(() => users.id),
+    sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('invoice_reminders_invoice_idx').on(t.invoiceId)],
 );
 
 // ---------------------------------------------------------------- notifications

@@ -430,7 +430,7 @@ function HolidayDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
 
 // ---------------------------------------------------------------- settings
 
-type SettingEditor = 'timeZone' | 'weekdays' | 'int' | 'number' | 'clock' | 'period';
+type SettingEditor = 'timeZone' | 'weekdays' | 'int' | 'number' | 'clock' | 'period' | 'text' | 'lines';
 const SETTINGS: { key: string; editor: SettingEditor; unit?: MessageKey }[] = [
   { key: 'timeZone', editor: 'timeZone' },
   { key: 'workingWeekdays', editor: 'weekdays' },
@@ -445,6 +445,13 @@ const SETTINGS: { key: string; editor: SettingEditor; unit?: MessageKey }[] = [
   { key: 'vatPercent', editor: 'number', unit: 'unit.percent' },
   { key: 'invoicePeriod', editor: 'period' },
   { key: 'invoiceDueDays', editor: 'int', unit: 'unit.days' },
+  { key: 'reminderIntervalDays', editor: 'int', unit: 'unit.days' },
+  { key: 'invoiceIssuerName', editor: 'text' },
+  { key: 'invoiceIssuerAddress', editor: 'lines' },
+  { key: 'invoiceIssuerVatNumber', editor: 'text' },
+  { key: 'invoiceIssuerIban', editor: 'text' },
+  { key: 'invoiceIssuerBic', editor: 'text' },
+  { key: 'invoiceIssuerEmail', editor: 'text' },
 ];
 
 export function SettingsAdmin() {
@@ -517,6 +524,12 @@ function SettingRow({ setting, value }: { setting: (typeof SETTINGS)[number]; va
           ))}
         </select>
       );
+      break;
+    case 'text':
+      editor = <input type="text" value={String(draft ?? '')} onChange={(e) => setDraft(e.target.value)} aria-label={name} />;
+      break;
+    case 'lines':
+      editor = <textarea rows={3} value={String(draft ?? '')} onChange={(e) => setDraft(e.target.value)} aria-label={name} />;
       break;
     default:
       editor = (

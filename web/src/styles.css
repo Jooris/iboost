@@ -734,3 +734,10 @@ td.minus { color: var(--danger); }
 .call-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .call-button { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 0; line-height: 1.25; text-decoration: none; }
 .user-phone { padding: 0; text-align: left; font-size: 0.8rem; }
+
+/* Admin invoicing */
+.invoice-group-body { padding: 0 1rem 1rem; }
+.structured-ref { font-family: var(--font-mono); letter-spacing: 0.02em; }
+.row-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.danger-text { color: var(--danger); }
+.statement-imports li { font-size: 0.9rem; padding: 0.15rem 0; }

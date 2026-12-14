@@ -506,6 +506,72 @@ export interface Invoice {
   paidAt: string | null;
   createdAt: string;
   jobCount: number;
+  /** 12 digits, once issued: the Belgian structured communication. */
+  structuredReference: string | null;
+  /** Sum of the payments received on it. */
+  paidCents: number;
+  billingEmail?: string | null;
+  reminderCount: number;
+  lastReminderAt: string | null;
+}
+
+export type PaymentMatch = 'MATCHED' | 'DEVIATING' | 'UNMATCHED' | 'IGNORED';
+
+/** Money received (GET /payments, /invoices/:id/payments). */
+export interface Payment {
+  id: string;
+  invoiceId: string | null;
+  amountCents: number;
+  valueDate: string;
+  structuredReference: string | null;
+  communication: string | null;
+  counterpartyName: string | null;
+  counterpartyAccount: string | null;
+  source: 'MANUAL' | 'CODA' | 'BANK_API';
+  match: PaymentMatch;
+  note: string | null;
+  createdAt: string;
+  invoiceNumber?: string | null;
+  companyName?: string | null;
+}
+
+/** The figures on the invoicing tiles (GET /invoices/counts). */
+export interface InvoicingCounts {
+  uninvoiced: number;
+  invoices: number;
+  unpaidCents: number;
+  late: number;
+  deviating: number;
+  unmatchedPayments: number;
+}
+
+/** What a bank statement import did (POST /payments/import). */
+export interface PaymentImport {
+  found: number;
+  duplicates: number;
+  matched: number;
+  deviating: number;
+  unmatched: number;
+}
+
+/** A bank statement read (GET /payments/imports). */
+export interface StatementImport extends PaymentImport {
+  id: string;
+  filename: string;
+  source: 'UPLOAD' | 'INBOX';
+  error: string | null;
+  importedAt: string;
+}
+
+/** A payment reminder sent for an invoice. */
+export interface InvoiceReminder {
+  id: string;
+  level: number;
+  sentTo: string;
+  openCents: number;
+  note: string | null;
+  sentAt: string;
+  sentByName: string | null;
 }
 
 export interface InvoiceLine {
