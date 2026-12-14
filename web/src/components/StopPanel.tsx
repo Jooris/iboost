@@ -1,6 +1,5 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
 import { api } from '../api/client';
 import { useConfig } from '../api/config';
 import type { DayPlan, JobDetail, PlanStop } from '../api/types';
@@ -8,6 +7,7 @@ import { today } from '../dates';
 import { formatAddress } from '../format';
 import { useI18n } from '../i18n/i18n-context';
 import type { MessageKey } from '../i18n/messages';
+import { JobLink, ProjectLink } from './DetailLink';
 import { MapView } from './MapView';
 import { firstOpenPosition, jobStops, minuteOfDay, stopLocked } from './plan';
 import { Button, Field, StatusBadge } from './ui';
@@ -75,7 +75,7 @@ export function StopPanel({ plan, stop, onClose, edits }: { plan: DayPlan; stop:
           <>
             <dt>{t('plan.stop.project')}</dt>
             <dd>
-              <Link to={`/projects/${stop.projectId}`}>{t('plan.stop.openProject')}</Link>
+              <ProjectLink id={stop.projectId}>{t('plan.stop.openProject')}</ProjectLink>
             </dd>
           </>
         )}
@@ -131,9 +131,9 @@ export function StopPanel({ plan, stop, onClose, edits }: { plan: DayPlan; stop:
                   <p className="muted">…</p>
                 )}
               </div>
-              <Link to={`/jobs/${job.id}`} className="btn btn-secondary small">
+              <JobLink id={job.id} className="btn btn-secondary small">
                 {t('plan.stop.openJob')}
-              </Link>
+              </JobLink>
             </li>
           );
         })}

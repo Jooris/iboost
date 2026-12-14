@@ -480,6 +480,17 @@ input.narrow { width: 7rem; }
 .stop-job p { margin: 0; }
 .stop-items { margin: 0.15rem 0 0; padding-left: 1.1rem; }
 
+/* A job or a project opened from the planner: in the place of the visit, but wider; the whole screen on a phone. */
+.detail-panel { width: min(540px, 100%); }
+.detail-panel-bar {
+  display: flex; align-items: center; gap: 0.5rem; position: sticky; top: -1.1rem; z-index: 1;
+  margin: -1.1rem -1.2rem 0; padding: 0.6rem 1.2rem; background: var(--surface); border-bottom: 1px solid var(--line);
+}
+.detail-panel-spacer { flex: 1; }
+.detail-panel h2 { margin: 0.15rem 0; font-size: 1.15rem; }
+.detail-panel .job-head h2 { margin: 0.4rem 0 0.1rem; font-size: 1.3rem; }
+.job-summary, .project-summary { display: flex; flex-direction: column; gap: 0.75rem; }
+
 /* The installer's screens: phone first, one column, big touch targets. */
 .my-day, .job-page { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 0.75rem; }
 .my-day .small, .job-page .small { font-size: 0.85rem; }

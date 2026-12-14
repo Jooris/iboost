@@ -9,16 +9,15 @@ import { isOffice } from '../auth/roles';
 import { navigationUrl, wazeUrl } from '../components/map';
 import { CommentsLog } from '../components/CommentsLog';
 import { CallButtons } from '../components/Contacts';
-import { JobEventLog } from '../components/JobEventLog';
+import { JobHead, JobHistory, JobMaterials, JobPhotos, JobSign } from '../components/JobSummary';
 import { MapView } from '../components/MapView';
 import { PriceBreakdown } from '../components/JobPriceView';
-import { Button, Dialog, ErrorMessage, Field, Loading, StatusBadge } from '../components/ui';
-import { formatAddress } from '../format';
+import { Button, Dialog, ErrorMessage, Field, Loading } from '../components/ui';
 import { useI18n } from '../i18n/i18n-context';
 
 export function JobPage() {
   const { id = '' } = useParams();
-  const { t, label, date, time } = useI18n();
+  const { t, label } = useI18n();
   const user = useUser();
   const config = useConfig();
   const queryClient = useQueryClient();
@@ -67,8 +66,6 @@ export function JobPage() {
   const installer = user.role === 'INSTALLER';
   const canAddPhotos = (installer && j.phase === 'IN_PROGRESS') || (isOffice(user.role) && j.phase !== 'INVOICED' && j.phase !== 'CANCELLED');
   const missingPhoto = (s: NextStatus) => s.requiresPhoto && j.photos.length === 0;
-  const out = j.items.filter((i) => i.direction === 'OUT');
-  const back = j.items.filter((i) => i.direction === 'IN');
 
   /** What a move is called on the installer's screen: start, done, can't finish; any other move by its status. */
   const kindOf = (s: NextStatus): 'start' | 'done' | 'cannotFinish' | null => {
@@ -94,7 +91,6 @@ export function JobPage() {
     if (s.requiresComment) setChoice(s);
     else change.mutate({ toStatusId: s.toStatusId });
   };
-  const itemList = (items: typeof j.items) => items.map((i) => `${i.quantity}× ${i.name}${i.kind === 'TOOL' ? ` ${t('jobs.tool')}` : ''}`).join(', ');
 
   return (
     <section className="job-page">
@@ -108,16 +104,7 @@ export function JobPage() {
         </Link>
       )}
 
-      <header className="job-head">
-        <div className="job-meta">
-          <StatusBadge row={config.row('job-statuses', j.statusId)} />
-          <span className="muted small">
-            {j.plannedDate && `${t('jobs.plannedFor', { date: date(j.plannedDate) })} · `}
-            {t('jobs.deadline')} {date(j.deadline)} · {t('jobs.minutes', { n: j.estimatedMinutes })}
-          </span>
-        </div>
-        <h1>{label(config.row('job-types', j.typeId)?.label)}</h1>
-        <p className="job-address">{formatAddress(j.address)}</p>
+      <JobHead job={j}>
         {j.location && (
           <div className="job-nav">
             <a className="btn btn-secondary big" href={wazeUrl(j.location)} target="_blank" rel="noreferrer">
@@ -129,17 +116,9 @@ export function JobPage() {
           </div>
         )}
         <CallButtons contacts={j.contacts} />
-      </header>
+      </JobHead>
 
-      <div className="job-section">
-        <h2>{t('job.sign')}</h2>
-        <p>{label(config.row('advertisement-types', j.advertisementTypeId)?.label)}</p>
-        {j.description && (
-          <p className="job-note prewrap">
-            {t('jobs.description')}: “{j.description}”
-          </p>
-        )}
-      </div>
+      <JobSign job={j} />
 
       {j.price && (
         <div className="job-section">
@@ -148,45 +127,17 @@ export function JobPage() {
         </div>
       )}
 
-      <div className="job-section">
-        <h2>{t('jobs.materials')}</h2>
-        {out.length > 0 && (
-          <p>
-            {t('jobs.bring')}: <strong>{itemList(out)}</strong>
-          </p>
-        )}
-        {back.length > 0 && (
-          <p>
-            {t('jobs.bringBack')}: <strong>{itemList(back)}</strong>
-          </p>
-        )}
-        {j.items.length === 0 && <p className="muted">{t('job.toolsOnly')}</p>}
-      </div>
+      <JobMaterials job={j} />
 
       <div className="job-section">
         <h2>{t('jobs.photos')}</h2>
-        <div className="job-photos">
-          {j.photos.map((p) => (
-            <figure key={p.id}>
-              <a href={p.url} target="_blank" rel="noreferrer">
-                <img src={p.url} alt={t('jobs.photoAlt', { date: date(p.takenAt ?? p.createdAt) })} loading="lazy" />
-              </a>
-              <figcaption>
-                {time(p.takenAt ?? p.createdAt)}
-                {canAddPhotos && (isOffice(user.role) || p.uploadedById === user.id) && (
-                  <button type="button" className="btn btn-link" onClick={() => removePhoto.mutate(p.url)}>
-                    {t('common.remove')}
-                  </button>
-                )}
-              </figcaption>
-            </figure>
-          ))}
+        <JobPhotos photos={j.photos} canRemove={(p) => canAddPhotos && (isOffice(user.role) || p.uploadedById === user.id)} onRemove={(p) => removePhoto.mutate(p.url)}>
           {canAddPhotos && (
             <button type="button" className="job-add-photo" aria-label={t('jobs.takePhoto')} aria-busy={upload.isPending || undefined} disabled={upload.isPending} onClick={() => fileInput.current?.click()}>
               {upload.isPending ? t('common.loading') : t('job.addPhoto')}
             </button>
           )}
-        </div>
+        </JobPhotos>
         {j.photos.length === 0 && !canAddPhotos && <p className="muted">{t('jobs.noPhotos')}</p>}
         {installer && j.phase === 'PLANNED' && <p className="muted small">{t('job.photosAfterStart')}</p>}
         {canAddPhotos && (
@@ -231,11 +182,7 @@ export function JobPage() {
 
       {!installer && j.location && <MapView markers={[{ position: j.location, kind: 'job' }]} />}
 
-      {/* The event log: every step with who did it, the remark and the photos of that step. */}
-      <div className="job-section">
-        <h2>{t('jobs.history')}</h2>
-        <JobEventLog job={j} />
-      </div>
+      <JobHistory job={j} />
 
       {/* ImmoBoost's internal comments on the job, with its full log; not for the immo company. */}
       {(installer || isOffice(user.role)) && (

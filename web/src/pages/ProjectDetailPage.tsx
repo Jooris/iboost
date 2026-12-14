@@ -9,14 +9,13 @@ import { isImmo, isOffice } from '../auth/roles';
 import { CommentsLog } from '../components/CommentsLog';
 import { CallButtons } from '../components/Contacts';
 import { PriceTag } from '../components/JobPriceView';
-import { JobEventLog } from '../components/JobEventLog';
 import { MapView } from '../components/MapView';
-import { Button, Dialog, Empty, ErrorMessage, Field, Loading, StatusBadge } from '../components/ui';
+import { useProjectView } from '../components/project-view';
+import { AdList, ProjectHistory, ProjectMeta } from '../components/ProjectSummary';
+import { Button, Dialog, ErrorMessage, Field, Loading } from '../components/ui';
 import { formatAddress } from '../format';
 import { useI18n } from '../i18n/i18n-context';
 
-/** Job phases in which a job is still open: asked for, but not yet done and approved. */
-const OPEN_PHASES = new Set(['REQUESTED', 'PLANNED', 'IN_PROGRESS', 'WORK_DONE']);
 /** Project phases in which work can still be requested (the backend's rule). */
 const ACTIVE_PROJECT = new Set(['OPEN', 'SIGNED']);
 
@@ -28,13 +27,13 @@ type DialogState = null | 'add' | 'sign' | 'close' | { request: Advertisement } 
  */
 export function ProjectDetailPage() {
   const { id = '' } = useParams();
-  const { t, label, date } = useI18n();
+  const { t, label } = useI18n();
   const user = useUser();
   const config = useConfig();
   const queryClient = useQueryClient();
   const project = useQuery({ queryKey: ['project', id], queryFn: () => api.get<ProjectDetail>(`/projects/${id}`) });
-  const items = useQuery({ queryKey: ['items'], queryFn: () => api.get<Item[]>('/items'), staleTime: 10 * 60_000 });
-  const methods = useQuery({ queryKey: ['methods', 'all'], queryFn: () => api.get<InstallationMethod[]>('/installation-methods'), staleTime: 10 * 60_000 });
+  const view = useProjectView(project.data);
+  const { items, jobPhase, beingRemoved, adPhase, adTitle, adTitleOf, onSite } = view;
   const [dialog, setDialog] = useState<DialogState>(null);
   const canRequest = isImmo(user.role) || user.role === 'ADMIN';
 
@@ -57,18 +56,6 @@ export function ProjectDetailPage() {
   if (project.error) return <ErrorMessage error={project.error} />;
   const p = project.data;
   const active = ACTIVE_PROJECT.has(p.phase);
-  const jobPhase = (job: ProjectJob) => config.row('job-statuses', job.statusId)?.phase ?? '';
-  const jobEffect = (job: ProjectJob) => config.row('job-types', job.typeId)?.effect;
-  const adJobs = (ad: Advertisement) => p.jobs.filter((j) => j.advertisementId === ad.id);
-  const openJob = (ad: Advertisement) => adJobs(ad).filter((j) => OPEN_PHASES.has(jobPhase(j))).at(-1);
-  const beingRemoved = (ad: Advertisement) => adJobs(ad).some((j) => jobEffect(j) === 'REMOVE' && OPEN_PHASES.has(jobPhase(j)) && jobPhase(j) !== 'WORK_DONE');
-  const adPhase = (ad: Advertisement) => config.row('advertisement-states', ad.stateId)?.phase;
-  const adTitle = (ad: Advertisement | undefined) => {
-    if (!ad) return '';
-    const product = items.data?.find((i) => i.id === ad.productItemId)?.name;
-    return [label(config.row('advertisement-types', ad.typeId)?.label), product].filter(Boolean).join(' · ');
-  };
-  const onSite = p.advertisements.filter((a) => !['CANCELLED', 'REMOVED'].includes(adPhase(a) ?? '')).length;
   const toReview = p.jobs.filter((j) => jobPhase(j) === 'WORK_DONE');
   const forRent = config.row('purposes', p.purposeId)?.code === 'FOR_RENT';
   const mapsUrl = p.location ? `https://www.google.com/maps/search/?api=1&query=${p.location.lat},${p.location.lng}` : null;
@@ -81,15 +68,7 @@ export function ProjectDetailPage() {
             ← {t('projects.title')}
           </Link>
           <h1>{formatAddress(p)}</h1>
-          <div className="meta">
-            <StatusBadge row={config.row('project-statuses', p.statusId)} />
-            {p.reference && <span>{p.reference}</span>}
-            <span>{label(config.row('purposes', p.purposeId)?.label)}</span>
-            <span>{label(config.row('real-estate-types', p.realEstateTypeId)?.label)}</span>
-            <span>
-              {t('projects.urgency')}: {label(config.row('urgencies', p.urgencyId)?.label).toLowerCase()}
-            </span>
-          </div>
+          <ProjectMeta project={p} />
         </div>
         {mapsUrl && (
           <a className="btn btn-secondary" href={mapsUrl} target="_blank" rel="noreferrer">
@@ -104,7 +83,7 @@ export function ProjectDetailPage() {
       <div className="detail-columns">
         <div className="stack">
           {toReview.map((j) => (
-            <ApprovalCard key={j.id} job={j} adTitle={adTitle(p.advertisements.find((a) => a.id === j.advertisementId))} customer={isImmo(user.role)} projectId={id} />
+            <ApprovalCard key={j.id} job={j} adTitle={adTitleOf(j.advertisementId)} customer={isImmo(user.role)} projectId={id} />
           ))}
 
           <section aria-label={t('projects.ads', { n: onSite })}>
@@ -116,57 +95,32 @@ export function ProjectDetailPage() {
                 </Button>
               )}
             </div>
-            {p.advertisements.length === 0 && <Empty>{t('ads.none')}</Empty>}
-            <ul className="plain ad-list">
-              {p.advertisements.map((ad) => {
-                const job = openJob(ad);
+            <AdList
+              project={p}
+              view={view}
+              actions={(ad) => {
                 const state = adPhase(ad);
-                const method = methods.data?.find((m) => m.id === ad.methodId);
-                const facts = [
-                  method && label(method.label),
-                  label(config.row('ground-types', ad.groundTypeId ?? '')?.label),
-                  ad.widthCm && ad.heightCm ? t('detail.size', { w: ad.widthCm, h: ad.heightCm }) : '',
-                  ad.hasSignedSticker ? t('detail.stickerDone') : '',
-                ].filter(Boolean);
                 const removing = beingRemoved(ad);
                 const canService = canRequest && active && state === 'ACTIVE' && !removing;
                 const canRemove = canRequest && active && (state === 'ACTIVE' || state === 'REQUESTED') && !removing;
                 return (
-                  <li key={ad.id} className="ad-row" aria-label={adTitle(ad)}>
-                    <div className="ad-row-top">
-                      <strong>{adTitle(ad)}</strong>
-                      <StatusBadge row={config.row('advertisement-states', ad.stateId)} />
+                  (canService || canRemove) && (
+                    <div className="actions">
+                      {canService && (
+                        <Button className="small" onClick={() => openDialog({ request: ad })}>
+                          🔧 {t('ads.request')}
+                        </Button>
+                      )}
+                      {canRemove && (
+                        <Button className="small" onClick={() => openDialog({ remove: ad })}>
+                          📤 {state === 'ACTIVE' ? t('detail.removeAd') : t('detail.cancelAd')}
+                        </Button>
+                      )}
                     </div>
-                    {facts.length > 0 && <div className="muted small-text">{facts.join(' · ')}</div>}
-                    {ad.placementNotes && <div className="quote">“{ad.placementNotes}”</div>}
-                    {job ? (
-                      <div className="small-text">
-                        {t('projects.openJob')}: <Link to={`/jobs/${job.id}`}>{label(config.row('job-types', job.typeId)?.label)}</Link>{' '}
-                        <StatusBadge row={config.row('job-statuses', job.statusId)} />{' '}
-                        <span className="muted">{jobWhen(job, jobPhase(job), t, date)}</span>
-                        {job.price && <> · <PriceTag price={job.price} /></>}
-                      </div>
-                    ) : (
-                      <div className="muted small-text">{t('projects.noOpenJob')}</div>
-                    )}
-                    {(canService || canRemove) && (
-                      <div className="actions">
-                        {canService && (
-                          <Button className="small" onClick={() => openDialog({ request: ad })}>
-                            🔧 {t('ads.request')}
-                          </Button>
-                        )}
-                        {canRemove && (
-                          <Button className="small" onClick={() => openDialog({ remove: ad })}>
-                            📤 {state === 'ACTIVE' ? t('detail.removeAd') : t('detail.cancelAd')}
-                          </Button>
-                        )}
-                      </div>
-                    )}
-                  </li>
+                  )
                 );
-              })}
-            </ul>
+              }}
+            />
           </section>
 
           {canRequest && active && (
@@ -178,13 +132,13 @@ export function ProjectDetailPage() {
             </div>
           )}
 
-          <History project={p} adTitle={(adId) => adTitle(p.advertisements.find((a) => a.id === adId))} />
+          <ProjectHistory project={p} adTitle={adTitleOf} />
 
           {/* ImmoBoost's own conversation about the project and its jobs; the immo company never sees it. */}
           {isOffice(user.role) && (
             <CommentsLog
               target={{ kind: 'project', id: p.id }}
-              jobs={p.jobs.map((j) => ({ id: j.id, name: `${label(config.row('job-types', j.typeId)?.label)} · ${adTitle(p.advertisements.find((a) => a.id === j.advertisementId))}` }))}
+              jobs={p.jobs.map((j) => ({ id: j.id, name: `${label(config.row('job-types', j.typeId)?.label)} · ${adTitleOf(j.advertisementId)}` }))}
             />
           )}
         </div>
@@ -244,12 +198,6 @@ export function ProjectDetailPage() {
       {dialog === 'add' && <AddAdvertisementDialog project={p} items={items.data ?? []} onClose={() => setDialog(null)} onDone={refresh} />}
     </section>
   );
-}
-
-/** When a job happens: the planned day once it is planned, otherwise its deadline. */
-function jobWhen(job: ProjectJob, phase: string, t: ReturnType<typeof useI18n>['t'], date: ReturnType<typeof useI18n>['date']) {
-  if (job.plannedDate && phase !== 'REQUESTED') return t('jobs.plannedFor', { date: date(job.plannedDate) });
-  return `${t('jobs.deadline')} ${date(job.deadline)}`;
 }
 
 /**
@@ -346,61 +294,6 @@ function ApprovalCard({ job, adTitle, customer, projectId }: { job: ProjectJob; 
         </form>
       </Dialog>
     </section>
-  );
-}
-
-/** Every job of the project, newest change first, as a timeline; each one opens on its steps and photos. */
-function History({ project, adTitle }: { project: ProjectDetail; adTitle: (adId: string) => string }) {
-  const { t, label, date } = useI18n();
-  const config = useConfig();
-  const jobs = [...project.jobs].sort((a, b) => b.statusChangedAt.localeCompare(a.statusChangedAt));
-  return (
-    <section aria-label={t('detail.history')}>
-      <h2>{t('detail.history')}</h2>
-      {jobs.length === 0 ? (
-        <Empty>{t('detail.historyNone')}</Empty>
-      ) : (
-        <ol className="plain timeline">
-          {jobs.map((j) => {
-            const status = config.row('job-statuses', j.statusId);
-            return (
-              <li key={j.id} className="timeline-item">
-                <i className="timeline-dot" style={status?.color ? { background: status.color } : undefined} aria-hidden="true" />
-                <div className="timeline-head">
-                  <Link to={`/jobs/${j.id}`}>
-                    <strong>{label(config.row('job-types', j.typeId)?.label)}</strong>
-                  </Link>
-                  <StatusBadge row={status} />
-                  <PriceTag price={j.price} />
-                </div>
-                <div className="muted small-text">
-                  {[adTitle(j.advertisementId), date(j.statusChangedAt), `${t('projects.urgency').toLowerCase()} ${label(config.row('urgencies', j.urgencyId)?.label).toLowerCase()}`]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </div>
-                {j.description && <div className="quote">“{j.description}”</div>}
-                <JobSteps jobId={j.id} />
-              </li>
-            );
-          })}
-        </ol>
-      )}
-    </section>
-  );
-}
-
-/** A job's event log (who did each step, remarks, photos); loaded only when opened. */
-function JobSteps({ jobId }: { jobId: string }) {
-  const { t } = useI18n();
-  const [open, setOpen] = useState(false);
-  const detail = useQuery({ queryKey: ['job', jobId], queryFn: () => api.get<JobDetail>(`/jobs/${jobId}`), enabled: open });
-  return (
-    <details onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>{t('detail.steps')}</summary>
-      <ErrorMessage error={detail.error} />
-      {open && detail.isPending && <Loading />}
-      {detail.data && <JobEventLog job={detail.data} />}
-    </details>
   );
 }
 
