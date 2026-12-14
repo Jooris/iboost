@@ -6,6 +6,7 @@ import { useConfig } from '../api/config';
 import type { Absence, AdminUser, CatalogItem, DayPlan, Job, JobDetail, Page, PlanEditWarning, PlanningChange, PlanningRunResult, PlanStop, ScheduleRow } from '../api/types';
 import { DetailLinksContext, type DetailLinks } from '../components/detail-links';
 import { JobLink } from '../components/DetailLink';
+import { DatePicker } from '../components/DatePicker';
 import { DetailPanel } from '../components/DetailPanel';
 import { Checkbox } from '../components/form';
 import { InstallerFilter } from '../components/InstallerFilter';
@@ -13,6 +14,7 @@ import { PushCard } from '../components/PushCard';
 import { availability, useHiddenInstallers, type Availability, type InstallerRow } from '../components/installers';
 import { WarningDialog } from '../components/PlanEdits';
 import { usePlanEdits, useWarningLines } from '../components/plan-edits';
+import { PlanLegend } from '../components/PlanLegend';
 import { PlanStops } from '../components/PlanStops';
 import { RouteMinimap } from '../components/RouteMinimap';
 import { StopPanel } from '../components/StopPanel';
@@ -340,12 +342,12 @@ export function PlanningPage() {
             <Button variant="ghost" onClick={() => move(week ? -7 : -1)} aria-label={week ? t('plan.previousWeek') : t('plan.previousDay')}>
               ‹
             </Button>
-            <span className="date-nav-label">
+            <DatePicker value={day} mode={view} onPick={setDay} showPlans className="date-nav-label">
               📅{' '}
               {week
                 ? `${t('plan.weekLabel', { n: isoWeek(monday) })} · ${date(monday, { day: 'numeric', month: 'short' })} – ${date(addDays(monday, 6), { day: 'numeric', month: 'short' })}`
                 : date(day, { weekday: 'long', day: 'numeric', month: 'long' })}
-            </span>
+            </DatePicker>
             <Button variant="ghost" onClick={() => move(week ? 7 : 1)} aria-label={week ? t('plan.nextWeek') : t('plan.nextDay')}>
               ›
             </Button>
@@ -388,6 +390,8 @@ export function PlanningPage() {
           {t('plan.edit.saving')}
         </div>
       )}
+
+      <PlanLegend week={week} />
 
       <div className={`plan-board${edits.busy ? ' saving' : ''}`}>
         <ToPlan
