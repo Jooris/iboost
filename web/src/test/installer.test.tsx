@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { DayPlan } from '../api/types';
 import { useAuth } from '../auth/auth-context';
 import { addDays, today } from '../dates';
@@ -255,6 +255,116 @@ describe('job screen', () => {
     await waitFor(() =>
       expect(calls.find((c) => c.method === 'POST')).toMatchObject({ body: { toStatusId: 'st-planned', comment: 'Klant niet thuis, poort op slot', expectedFromStatusId: 'st-progress' } }),
     );
+  });
+
+  describe('Klaar: what was used', () => {
+    beforeEach(() => sessionStorage.clear());
+    const photo = { id: 'ph1', url: '/api/jobs/j1/photos/ph1', contentType: 'image/jpeg', takenAt: null, createdAt: at('09:00'), uploadedById: 'inst1' };
+    const inProgress = {
+      statusId: 'st-progress',
+      phase: 'IN_PROGRESS',
+      immoCompanyId: 'immo-a',
+      photos: [photo],
+      items: [...job.items, { itemId: 'd', sku: 'DRILL', name: 'Boor', kind: 'TOOL', direction: 'OUT' as const, quantity: 1 }],
+    };
+    const finish = [{ toStatusId: 'st-finished', requiresPhoto: true, requiresComment: false }];
+    const tape = { id: 't', sku: 'TAPE', name: 'Tape', kind: 'MATERIAL', immoCompanyId: null, advertisementTypeId: null, purposeId: null };
+    const otherPanel = { ...tape, id: 'x', sku: 'B-PANEL', name: 'Bord Immo B', immoCompanyId: 'immo-b' };
+    const api = () => {
+      const calls = jobApi(installer, inProgress, finish);
+      const fetchJob = globalThis.fetch;
+      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (new URL(String(input), 'http://app.test').pathname === '/api/items') {
+          calls.push({ method: 'GET', path: '/api/items', body: undefined });
+          return new Response(JSON.stringify([tape, otherPanel]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        return fetchJob(input, init);
+      }) as typeof fetch;
+      return calls;
+    };
+
+    it('opens the checklist filled in with the plan; adjusting and adding send what was used', async () => {
+      const calls = api();
+      renderApp(jobPage, { path: '/jobs/j1', pattern: '/jobs/:id' });
+      await userEvent.click(await screen.findByRole('button', { name: 'Klaar' }));
+      const dialog = screen.getByRole('dialog', { name: 'Wat heb je gebruikt?' });
+      const used = within(dialog).getByRole('region', { name: 'Gebruikt / geplaatst' });
+      const back = within(dialog).getByRole('region', { name: 'Meegenomen' });
+      expect(within(used).getByRole('checkbox', { name: /Betonblok/ })).toBeChecked();
+      expect(within(used).getByLabelText('Aantal Betonblok')).toHaveValue(4);
+      expect(within(back).getByLabelText('Aantal Oud bord')).toHaveValue(1);
+      expect(within(dialog).queryByText('Boor')).not.toBeInTheDocument(); // tools stay in the van
+
+      await userEvent.click(within(used).getByRole('button', { name: 'Minder Betonblok' }));
+      expect(within(used).getByLabelText('Aantal Betonblok')).toHaveValue(3);
+      expect(within(used).getByText('4 → 3')).toBeInTheDocument();
+      await userEvent.click(within(back).getByRole('checkbox', { name: /Oud bord/ }));
+      expect(within(back).getByText('1 → 0')).toBeInTheDocument();
+
+      await userEvent.click(within(dialog).getByRole('button', { name: '+ Ander materiaal toevoegen' }));
+      await userEvent.type(within(dialog).getByRole('searchbox', { name: 'Materiaal zoeken' }), 'ta');
+      expect(await within(dialog).findByRole('button', { name: /Tape/ })).toBeInTheDocument();
+      expect(within(dialog).queryByRole('button', { name: /Bord Immo B/ })).not.toBeInTheDocument(); // another company's
+      await userEvent.click(within(dialog).getByRole('button', { name: /Tape/ }));
+      await userEvent.click(within(used).getByRole('button', { name: 'Meer Tape' }));
+      expect(within(used).getByLabelText('Aantal Tape')).toHaveValue(2);
+
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Bevestigen en afsluiten' }));
+      await waitFor(() =>
+        expect(calls.find((c) => c.method === 'POST' && c.path === '/api/jobs/j1/status')?.body).toEqual({
+          toStatusId: 'st-finished',
+          expectedFromStatusId: 'st-progress',
+          usedItems: [
+            { itemId: 'b', direction: 'OUT', quantity: 3 },
+            { itemId: 'o', direction: 'IN', quantity: 0 },
+            { itemId: 't', direction: 'OUT', quantity: 2 },
+          ],
+        }),
+      );
+      expect(sessionStorage.length).toBe(0);
+    });
+
+    it('keeps what was changed when the checklist closes by accident', async () => {
+      api();
+      renderApp(jobPage, { path: '/jobs/j1', pattern: '/jobs/:id' });
+      await userEvent.click(await screen.findByRole('button', { name: 'Klaar' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Minder Betonblok' }));
+      await userEvent.click(screen.getByRole('button', { name: '×' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Klaar' }));
+      expect(screen.getByLabelText('Aantal Betonblok')).toHaveValue(3);
+    });
+
+    it('finishes a job without materials at once', async () => {
+      const calls = jobApi(installer, { ...inProgress, items: [inProgress.items[2]] }, finish);
+      renderApp(jobPage, { path: '/jobs/j1', pattern: '/jobs/:id' });
+      await userEvent.click(await screen.findByRole('button', { name: 'Klaar' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      await waitFor(() => expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ toStatusId: 'st-finished', expectedFromStatusId: 'st-progress' }));
+    });
+
+    it('shows the office the plan beside what was used, and the difference in the log', async () => {
+      jobApi(planner, {
+        statusId: 'st-finished',
+        phase: 'WORK_DONE',
+        items: [
+          { ...job.items[0], usedQuantity: 3 },
+          { ...job.items[1], usedQuantity: 1 },
+          { itemId: 't', sku: 'TAPE', name: 'Tape', kind: 'MATERIAL', direction: 'OUT', quantity: 0, usedQuantity: 2 },
+        ],
+        history: [{ id: 'h1', fromStatusId: 'st-progress', toStatusId: 'st-finished', changedById: 'inst1', changedByName: 'Jo Plaatser', automatic: false, comment: null, createdAt: at('10:00') }],
+      } as never, []);
+      renderApp(jobPage, { path: '/jobs/j1', pattern: '/jobs/:id' });
+      const table = await screen.findByRole('table');
+      expect(within(table).getByRole('columnheader', { name: 'Gepland' })).toBeInTheDocument();
+      expect(within(table).getByRole('columnheader', { name: 'Gebruikt' })).toBeInTheDocument();
+      const block = within(table).getByRole('row', { name: /Betonblok/ });
+      expect(block).toHaveClass('deviates');
+      expect(within(block).getAllByRole('cell').map((c) => c.textContent)).toEqual(['Betonblok', '4', '3 ⚠']);
+      expect(within(table).getByRole('row', { name: /Oud bord/ })).not.toHaveClass('deviates');
+      expect(screen.getAllByText('Materiaal wijkt af').length).toBeGreaterThan(0);
+      expect(screen.getByText('Materiaal wijkt af: Betonblok 4 → 3, Tape 0 → 2')).toBeInTheDocument();
+    });
   });
 
   it('keeps working for the office: back to the project, other moves by their status name', async () => {

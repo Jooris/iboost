@@ -18,22 +18,25 @@ export const listJobsSchema = z.strictObject({
 });
 export type ListJobs = z.infer<typeof listJobsSchema>;
 
+const itemLines = (quantity: z.ZodNumber) =>
+  z
+    .array(z.strictObject({ itemId: z.uuid(), direction: z.enum(['OUT', 'IN']), quantity: quantity.max(10_000) }))
+    .max(100)
+    .refine((lines) => new Set(lines.map((l) => `${l.itemId}:${l.direction}`)).size === lines.length, 'One line per item and direction');
+
+export const jobItemsSchema = itemLines(z.number().positive());
+export type JobItemsInput = z.infer<typeof jobItemsSchema>;
+
+/** What the installer really used (OUT) and brought back (IN) when finishing; 0 = not used. Materials only. */
+export const usedItemsSchema = itemLines(z.number().min(0));
+export type UsedItemsInput = z.infer<typeof usedItemsSchema>;
+
 export const changeStatusSchema = z.strictObject({
   toStatusId: z.uuid(),
   comment: z.string().trim().max(2000).optional(),
   /** The status the user saw; refused if someone changed it meanwhile. */
   expectedFromStatusId: z.uuid().optional(),
+  /** Only when finishing the work (IN_PROGRESS → WORK_DONE): the complete list of materials used and brought back. */
+  usedItems: usedItemsSchema.optional(),
 });
 export type ChangeStatus = z.infer<typeof changeStatusSchema>;
-
-export const jobItemsSchema = z
-  .array(
-    z.strictObject({
-      itemId: z.uuid(),
-      direction: z.enum(['OUT', 'IN']),
-      quantity: z.number().positive().max(10_000),
-    }),
-  )
-  .max(100)
-  .refine((lines) => new Set(lines.map((l) => `${l.itemId}:${l.direction}`)).size === lines.length, 'One line per item and direction');
-export type JobItemsInput = z.infer<typeof jobItemsSchema>;

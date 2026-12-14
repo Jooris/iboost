@@ -593,7 +593,11 @@ export const jobStatusHistory = pgTable(
   (t) => [index('job_status_history_job_idx').on(t.jobId, t.createdAt)],
 );
 
-/** Materials (and tools) a job needs (OUT) or brings back from the site (IN). */
+/**
+ * Materials (and tools) a job needs (OUT) or brings back from the site (IN): `quantity` is the
+ * plan; `used_quantity` what the installer confirmed when finishing (null = not confirmed). A
+ * material the installer used without it being planned is a line with quantity 0.
+ */
 export const jobItems = pgTable(
   'job_items',
   {
@@ -605,7 +609,10 @@ export const jobItems = pgTable(
       .notNull()
       .references(() => items.id),
     direction: materialDirection().notNull(),
+    /** Planned; 0 for a line the installer added when finishing. */
     quantity: doublePrecision().notNull(),
+    /** Confirmed by the installer when finishing (0 = not used); null = not confirmed, the plan counts. */
+    usedQuantity: doublePrecision('used_quantity'),
   },
   (t) => [uniqueIndex('job_items_uq').on(t.jobId, t.itemId, t.direction)],
 );

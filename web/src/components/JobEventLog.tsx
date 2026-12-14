@@ -3,15 +3,26 @@ import type { JobDetail } from '../api/types';
 import { useI18n } from '../i18n/i18n-context';
 import { stepsWithPhotos } from '../pages/job-steps';
 import { StatusBadge } from './ui';
+import { deviationText, deviations } from './used-materials';
 
 /**
  * A job's event log, newest step first: each status change with who made it, when, the remark
  * and the photos taken during that step. Photos from before the first step come last.
  */
-export function JobEventLog({ job, onRemovePhoto }: { job: Pick<JobDetail, 'history' | 'photos' | 'statusId'>; onRemovePhoto?: (photo: JobDetail['photos'][number]) => void }) {
+export function JobEventLog({
+  job,
+  onRemovePhoto,
+}: {
+  job: Pick<JobDetail, 'history' | 'photos' | 'statusId'> & { items?: JobDetail['items'] };
+  onRemovePhoto?: (photo: JobDetail['photos'][number]) => void;
+}) {
   const { t, label, date, time } = useI18n();
   const config = useConfig();
   const { steps, earlier } = stepsWithPhotos(job.history, job.photos);
+  // The materials that differ from the plan, told at the last "done" step (the one the installer confirmed them with).
+  const deviating = deviations(job.items ?? []);
+  const phaseOf = (statusId: string | null) => (statusId ? config.row('job-statuses', statusId)?.phase : undefined);
+  const doneStepId = deviating.length ? steps.find((h) => phaseOf(h.fromStatusId) === 'IN_PROGRESS' && phaseOf(h.toStatusId) === 'WORK_DONE')?.id : undefined;
   const photoList = (photos: JobDetail['photos']) =>
     photos.length > 0 && (
       <div className="photos">
@@ -50,6 +61,7 @@ export function JobEventLog({ job, onRemovePhoto }: { job: Pick<JobDetail, 'hist
               </span>
             </div>
             {h.comment && <div className="quote prewrap">“{h.comment}”</div>}
+            {h.id === doneStepId && <p className="small-text event-deviation">{t('used.logDeviates', { list: deviating.map(deviationText).join(', ') })}</p>}
             {photoList(h.photos)}
           </li>
         ))}

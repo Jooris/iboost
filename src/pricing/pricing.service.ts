@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNotNull, sql } from 'drizzle-orm';
 import type { Database, Tx } from '../db/database.js';
 import { advertisements, items, jobItems, jobs, priceListEntries, projects, urgencies, urgencyOverrides } from '../db/schema.js';
 
@@ -81,7 +81,8 @@ export class PricingService {
       })
       .from(jobItems)
       .innerJoin(items, eq(items.id, jobItems.itemId))
-      .where(and(inArray(jobItems.jobId, jobIds), eq(jobItems.direction, 'OUT'), isNotNull(items.unitPriceCents)));
+      // The planned quantities (not yet what the installer confirmed); a line the installer added is planned 0.
+      .where(and(inArray(jobItems.jobId, jobIds), eq(jobItems.direction, 'OUT'), gt(jobItems.quantity, 0), isNotNull(items.unitPriceCents)));
 
     for (const row of rows) {
       const workCents = workPrice(entries, row);

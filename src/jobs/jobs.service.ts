@@ -49,6 +49,11 @@ const jobColumns = {
     join day_plans dp on dp.id = rs.day_plan_id
     where rsj.job_id = ${jobs.id} and dp.status = 'DRAFT'
   )`,
+  /** The installer confirmed other material quantities than planned when finishing. */
+  materialDeviates: sql<boolean>`exists(
+    select 1 from job_items ji
+    where ji.job_id = ${jobs.id} and ji.used_quantity is not null and ji.used_quantity <> ji.quantity
+  )`,
   advertisementTypeId: advertisements.typeId,
   immoCompanyId: projects.immoCompanyId,
   address: {
@@ -114,7 +119,10 @@ export class JobsService {
           kind: items.kind,
           unit: items.unit,
           direction: jobItems.direction,
+          /** Planned; 0 for a material the installer added when finishing. */
           quantity: jobItems.quantity,
+          /** Confirmed by the installer when finishing; null = not confirmed. */
+          usedQuantity: jobItems.usedQuantity,
         })
         .from(jobItems)
         .innerJoin(items, eq(items.id, jobItems.itemId))

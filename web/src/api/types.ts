@@ -144,12 +144,27 @@ export interface Job {
   /** The first day of a concept plan the job is in; null when it is in none. */
   draftDate?: string | null;
   advertisementTypeId: string;
+  immoCompanyId?: string;
+  /** The installer confirmed other material quantities than planned when finishing. */
+  materialDeviates?: boolean;
   address: Address;
   location: LatLng | null;
 }
 
+/** A material or tool line of a job: `quantity` is the plan (0 for a material the installer added), `usedQuantity` what they confirmed when finishing (null: not confirmed). */
+export interface JobItemLine {
+  itemId: string;
+  sku: string;
+  name: string;
+  kind: string;
+  unit?: string;
+  direction: 'OUT' | 'IN';
+  quantity: number;
+  usedQuantity?: number | null;
+}
+
 export interface JobDetail extends Job {
-  items: { itemId: string; sku: string; name: string; kind: string; direction: 'OUT' | 'IN'; quantity: number }[];
+  items: JobItemLine[];
   photos: { id: string; url: string; contentType: string; takenAt: string | null; createdAt: string; uploadedById: string; uploadedByName?: string | null }[];
   /** Status changes, oldest first: who made each (null: the app itself), when, and the remark. */
   history: { id: string; fromStatusId: string | null; toStatusId: string; changedById: string | null; changedByName?: string | null; automatic: boolean; comment: string | null; createdAt: string }[];

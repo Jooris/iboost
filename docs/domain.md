@@ -163,6 +163,17 @@ can adjust them):
 | `STICKER` | the company's sold/rented sticker for the purpose, in the company's language if there is one | |
 | `REMOVE` | the method's tools | the product, and the method's materials marked *returned on removal* |
 
+**What was really used.** When the installer finishes the work ("Done", `IN_PROGRESS` →
+`WORK_DONE`) on a job with materials, they first confirm a checklist filled in with the plan:
+each material used/placed (`OUT`) and brought back (`IN`), with its quantity, unticked = not
+used (0), plus materials from the catalog that weren't planned (generic ones and the job's
+company's). The status change carries that complete list (`usedItems`); it is refused (400) on
+any other move, for tools, and for another company's branded material. The confirmed quantity
+is kept next to the planned one (`job_items.used_quantity`); a material that wasn't planned gets
+a line with a planned quantity of 0. A move without a list (an automatic transition, the office
+setting "Done") keeps the plan. The office sees *Planned* beside *Used* on the job, the review
+page marks a job whose materials deviate, and the log tells the differences at the "Done" step.
+
 The estimated duration is the job type's fixed duration if it has one, otherwise the method's
 install/remove/service time, otherwise the *default job duration* setting.
 
@@ -232,7 +243,9 @@ Booking rules:
   movement from/to nowhere with reason *Inventory count*.
 - **Job execution** (`IN_PROGRESS` → `WORK_DONE`), booked once per job, materials only (tools stay
   in the van): `INSTALL` moves the `OUT` materials van → site; other effects consume them
-  (van → nowhere); the `IN` materials go site → van. These bookings may make a van go negative
+  (van → nowhere); the `IN` materials go site → van. The quantities are what the installer
+  confirmed when finishing (`used_quantity`), else the plan; a line of 0 books nothing. If the
+  work is redone, a new confirmation is stored but not booked again. These bookings may make a van go negative
   (the installer brought something that was never booked); a count corrects it. If the installer
   has no van, nothing is booked and a warning is logged.
 - The planner can change a job's materials while it is not started yet.
@@ -390,7 +403,9 @@ first day). Not yet: checking warehouse stock against the loads.
 ## Invoicing
 
 Prices per immo company: per job type × advertisement type (with ImmoBoost defaults for
-companies without their own price), plus the urgency surcharge, plus billable materials.
+companies without their own price), plus the urgency surcharge, plus billable materials (the
+**planned** `OUT` quantities; what the installer confirmed is not billed yet, and a material they
+added without it being planned is not billed).
 A price-list entry is valid from a date (and optionally until one); a job is priced at its planned
 day (or the day it was requested), the company's own price before the default and the latest
 starting one first. Installers don't see prices.

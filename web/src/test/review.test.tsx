@@ -77,6 +77,20 @@ describe('review of finished work', () => {
     expect(calls.some((c) => c.method === 'GET' && c.path === '/api/jobs')).toBe(true);
   });
 
+  it('marks a job whose materials differ from the plan', async () => {
+    const other = { ...job, id: 'j2', address: { ...address, houseNumber: '14' }, materialDeviates: true };
+    fakeApi({
+      'GET /api/auth/me': [200, person],
+      'GET /api/config': [200, config],
+      'GET /api/jobs': [200, { items: [{ ...job, materialDeviates: false }, other], nextCursor: null }],
+      'GET /api/users': [200, []],
+    });
+    renderApp(<ReviewPage />, { path: '/review' });
+    const deviating = await screen.findByRole('region', { name: 'Kerkstraat 14, 9000 Gent' });
+    expect(within(deviating).getByText('Materiaal wijkt af')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Kerkstraat 12, 9000 Gent' })).queryByText('Materiaal wijkt af')).not.toBeInTheDocument();
+  });
+
   it('validates a job, which then leaves the list', async () => {
     const calls = backend();
     renderApp(<ReviewPage />, { path: '/review' });

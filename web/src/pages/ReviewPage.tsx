@@ -77,6 +77,7 @@ function ReviewCard({ job, installer }: { job: Job; installer: string | null }) 
           <span>
             {t('review.doneOn', { date: date(job.statusChangedAt) })} {time(job.statusChangedAt)}
           </span>
+          {job.materialDeviates && <span className="badge badge-warning">{t('used.deviates')}</span>}
         </>
       }
     />

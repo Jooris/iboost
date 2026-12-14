@@ -8,6 +8,7 @@ import { CallButtons } from './Contacts';
 import { ProjectLink } from './DetailLink';
 import { JobEventLog } from './JobEventLog';
 import { StatusBadge } from './ui';
+import { deviations, formatQuantity } from './used-materials';
 
 type Photo = JobDetail['photos'][number];
 
@@ -48,12 +49,16 @@ export function JobSign({ job }: { job: JobDetail }) {
   );
 }
 
-/** What to take along and what to bring back. */
+/**
+ * What to take along and what to bring back. Once the installer confirmed what they used, a table
+ * of the plan beside what was used, the differences marked.
+ */
 export function JobMaterials({ job }: { job: JobDetail }) {
   const { t } = useI18n();
-  const out = job.items.filter((i) => i.direction === 'OUT');
-  const back = job.items.filter((i) => i.direction === 'IN');
+  const out = job.items.filter((i) => i.direction === 'OUT' && i.quantity > 0);
+  const back = job.items.filter((i) => i.direction === 'IN' && i.quantity > 0);
   const itemList = (items: JobDetail['items']) => items.map((i) => `${i.quantity}× ${i.name}${i.kind === 'TOOL' ? ` ${t('jobs.tool')}` : ''}`).join(', ');
+  if (job.items.some((i) => i.usedQuantity != null)) return <UsedMaterialsTable job={job} />;
   return (
     <div className="job-section">
       <h2>{t('jobs.materials')}</h2>
@@ -68,6 +73,71 @@ export function JobMaterials({ job }: { job: JobDetail }) {
         </p>
       )}
       {job.items.length === 0 && <p className="muted">{t('job.toolsOnly')}</p>}
+    </div>
+  );
+}
+
+/** The plan beside what the installer confirmed, per direction; a line that differs is marked. Tools were not confirmed. */
+function UsedMaterialsTable({ job }: { job: JobDetail }) {
+  const { t } = useI18n();
+  const deviating = deviations(job.items).length > 0;
+  const group = (direction: 'OUT' | 'IN', title: string) => {
+    const lines = job.items.filter((i) => i.direction === direction);
+    if (lines.length === 0) return null;
+    return (
+      <>
+        <tr className="table-group">
+          <th colSpan={3} scope="colgroup">
+            {title}
+          </th>
+        </tr>
+        {lines.map((i) => {
+          const differs = i.usedQuantity != null && i.usedQuantity !== i.quantity;
+          return (
+            <tr key={`${i.itemId}:${i.direction}`} className={differs ? 'deviates' : undefined}>
+              <td>
+                {i.name}
+                {i.kind === 'TOOL' && <span className="muted"> {t('jobs.tool')}</span>}
+                {i.quantity === 0 && <span className="muted small-text"> · {t('used.added')}</span>}
+              </td>
+              <td className="num">{formatQuantity(i.quantity)}</td>
+              <td className="num">
+                {i.usedQuantity == null ? '—' : formatQuantity(i.usedQuantity)}
+                {differs && (
+                  <span className="used-flag" role="img" aria-label={t('used.deviates')} title={t('used.deviates')}>
+                    {' '}
+                    ⚠
+                  </span>
+                )}
+              </td>
+            </tr>
+          );
+        })}
+      </>
+    );
+  };
+  return (
+    <div className="job-section">
+      <h2>
+        {t('jobs.materials')} {deviating && <span className="badge badge-warning">{t('used.deviates')}</span>}
+      </h2>
+      <table className="table compact used-table">
+        <thead>
+          <tr>
+            <th scope="col">{t('used.material')}</th>
+            <th scope="col" className="num">
+              {t('used.planned')}
+            </th>
+            <th scope="col" className="num">
+              {t('used.used')}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {group('OUT', t('used.out'))}
+          {group('IN', t('used.in'))}
+        </tbody>
+      </table>
     </div>
   );
 }
