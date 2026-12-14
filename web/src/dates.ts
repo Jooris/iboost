@@ -22,3 +22,22 @@ export function mondayOf(date: string): string {
   const weekday = new Date(`${date}T00:00:00Z`).getUTCDay() || 7;
   return addDays(date, 1 - weekday);
 }
+
+/** The same day n months later, or the last day of that month when it is shorter (31 jan + 1 → 28 feb). */
+export function addMonths(date: string, n: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  const first = new Date(Date.UTC(y, m - 1 + n, 1));
+  const days = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+  first.setUTCDate(Math.min(d, days));
+  return first.toISOString().slice(0, 10);
+}
+
+/** The weeks (Monday to Sunday) that hold a day of the month. */
+export function monthWeeks(month: string): string[][] {
+  const last = addDays(addMonths(month, 1), -1);
+  const weeks: string[][] = [];
+  for (let monday = mondayOf(month); monday <= last; monday = addDays(monday, 7)) {
+    weeks.push(Array.from({ length: 7 }, (_, i) => addDays(monday, i)));
+  }
+  return weeks;
+}

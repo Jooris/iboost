@@ -330,6 +330,54 @@ input.narrow { width: 7rem; }
 .date-nav { display: inline-flex; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .date-nav .btn { font-size: 1.2rem; min-height: 40px; }
 .date-nav-label { padding: 0 0.4rem; font-weight: 600; font-size: 0.9rem; text-transform: capitalize; white-space: nowrap; }
+button.date-nav-label { font: inherit; font-weight: 600; font-size: 0.9rem; color: var(--text); background: none; border: 0; border-radius: var(--radius); min-height: 40px; padding: 0 0.6rem; cursor: pointer; }
+button.date-nav-label:hover, button.date-nav-label[aria-expanded='true'] { background: var(--hover); }
+
+/* The calendar under the date: a month, with the ISO week numbers on the left. */
+.datepicker { position: relative; }
+.datepicker-backdrop { display: none; }
+.datepicker-panel {
+  position: absolute; z-index: 30; top: calc(100% + 0.35rem); left: 50%; transform: translateX(-50%);
+  width: 19.5rem; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg); padding: 0.6rem 0.7rem 0.7rem;
+}
+.datepicker-head { display: flex; align-items: center; justify-content: space-between; gap: 0.25rem; margin-bottom: 0.3rem; }
+.datepicker-head .btn { font-size: 1.2rem; min-height: 36px; min-width: 36px; padding: 0 0.5rem; }
+.datepicker-title { margin: 0; font-size: 0.95rem; font-weight: 700; text-transform: capitalize; }
+.datepicker-row { display: grid; grid-template-columns: 2rem repeat(7, minmax(0, 1fr)); gap: 2px; align-items: center; }
+.datepicker-row + .datepicker-row { margin-top: 2px; }
+.datepicker-dow, .datepicker-wk { font-size: 0.72rem; color: var(--muted); text-align: center; text-transform: capitalize; }
+.datepicker-dow { padding: 0.2rem 0; font-weight: 600; }
+.datepicker-wk { border-right: 1px solid var(--line); padding-right: 2px; font-variant-numeric: tabular-nums; }
+.datepicker-wk button {
+  font: inherit; color: inherit; background: none; border: 0; border-radius: 6px; width: 100%; min-height: 34px; cursor: pointer;
+}
+.datepicker-wk button:hover { background: var(--hover); color: var(--accent-text); }
+.datepicker-day {
+  position: relative; font: inherit; font-size: 0.85rem; font-variant-numeric: tabular-nums; color: var(--text);
+  background: none; border: 1px solid transparent; border-radius: 8px; min-height: 34px; padding: 0; cursor: pointer;
+}
+.datepicker-day:hover { background: var(--hover); border-color: var(--line-strong); }
+.datepicker-day.outside { color: var(--muted); }
+.datepicker-day.today { border-color: var(--accent); font-weight: 700; }
+.datepicker-day.selected { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.datepicker-day.selected:hover { background: var(--accent-hover); }
+.datepicker-grid.week-mode .datepicker-row.chosen-week { background: var(--accent-soft); border-radius: 8px; }
+.datepicker-grid.week-mode .datepicker-day.selected { background: none; color: var(--accent-text); }
+.datepicker-grid.week-mode .chosen-week .datepicker-wk { color: var(--accent-text); font-weight: 700; }
+.datepicker-dot { position: absolute; left: 50%; bottom: 3px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; border: 1px solid currentColor; }
+.datepicker-dot.published { background: currentColor; }
+.datepicker-day:not(.selected) .datepicker-dot { color: var(--accent-text); }
+.datepicker-foot { display: flex; justify-content: center; border-top: 1px solid var(--line); margin-top: 0.5rem; padding-top: 0.5rem; }
+.datepicker-foot .btn.small { align-self: auto; }
+@media (max-width: 800px) {
+  .datepicker-backdrop { display: block; position: fixed; inset: 0; z-index: 2000; background: var(--backdrop); }
+  .datepicker-panel {
+    position: fixed; z-index: 2001; top: auto; bottom: 0; left: 0; right: 0; transform: none; width: auto;
+    border-radius: 18px 18px 0 0; padding: 0.8rem 1rem calc(1rem + env(safe-area-inset-bottom));
+  }
+  .datepicker-day, .datepicker-wk button { min-height: 42px; }
+}
 .planner .page-header .toolbar { margin-bottom: 0; }
 
 /* The installer filter: a button that opens a list of checkboxes. */
