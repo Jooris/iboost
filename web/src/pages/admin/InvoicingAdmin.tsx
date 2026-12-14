@@ -1,15 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { api } from '../../api/client';
 import { useConfig } from '../../api/config';
-import type { Company, Invoice, InvoiceDetail, InvoiceStatus, PriceListEntry, UninvoicedJob } from '../../api/types';
-import { NumberInput, SelectInput, TextInput } from '../../components/form';
+import type { Company, InvoiceDetail, InvoicingCounts, PriceListEntry, UninvoicedJob } from '../../api/types';
+import { Checkbox, NumberInput, SelectInput, TextInput } from '../../components/form';
 import { useLabelled } from '../../components/form-state';
-import { InvoiceLines, InvoiceStatusChip, UninvoicedTable } from '../../components/InvoiceView';
-import { Button, Dialog, Empty, ErrorMessage, Loading } from '../../components/ui';
+import { UninvoicedTable } from '../../components/InvoiceView';
+import { Button, Dialog, Empty, ErrorMessage, Loading, Tile } from '../../components/ui';
 import { today } from '../../dates';
 import { euros } from '../../format';
 import { useI18n } from '../../i18n/i18n-context';
+import { InvoiceDialog, InvoiceListView, LateView, PaymentsView, ToInvoiceView } from './InvoicingViews';
 
 const useCompanies = () => useQuery({ queryKey: ['companies'], queryFn: () => api.get<Company[]>('/immo-companies') });
 
@@ -176,20 +178,45 @@ function PriceDialog({ entry, companies, onClose, onSaved }: { entry: PriceListE
 
 // ---------------------------------------------------------------- invoices
 
-/** All invoices; drafting a new one from a company's approved work; issuing and payment. */
+const VIEWS = ['uninvoiced', 'all', 'unpaid', 'late', 'deviating', 'payments'] as const;
+type View = (typeof VIEWS)[number];
+const ICONS: Record<View, string> = { uninvoiced: '🧺', all: '🧾', unpaid: '⏳', late: '⏰', deviating: '⚖️', payments: '🏦' };
+
+/**
+ * ImmoBoost's invoicing, one view at a time (in the address, so it can be linked): approved work
+ * still to invoice per customer, all invoices, unpaid ones, late ones with their reminders,
+ * deviating payments, and incoming payments.
+ */
 export function InvoicingAdmin() {
-  const { t, date } = useI18n();
+  const { t } = useI18n();
   const companies = useCompanies();
-  const [status, setStatus] = useState<InvoiceStatus | null>(null);
-  const [companyId, setCompanyId] = useState<string | null>(null);
+  const config = useConfig();
+  const [params, setParams] = useSearchParams();
+  const view: View = (VIEWS as readonly string[]).includes(params.get('view') ?? '') ? (params.get('view') as View) : 'uninvoiced';
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
-  const params = new URLSearchParams();
-  if (status) params.set('status', status);
-  if (companyId) params.set('immoCompanyId', companyId);
-  const invoices = useQuery({ queryKey: ['invoices', 'list', params.toString()], queryFn: () => api.get<Invoice[]>(`/invoices?${params}`) });
-  const day = (d: string | null) => (d ? date(d, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
-  const statuses: InvoiceStatus[] = ['DRAFT', 'ISSUED', 'PAID'];
+  const counts = useQuery({ queryKey: ['invoices', 'counts'], queryFn: () => api.get<InvoicingCounts>('/invoices/counts') });
+  const intervalDays = Number(config.data?.settings?.reminderIntervalDays ?? 14);
+  const list = companies.data ?? [];
+  const value = (v: View) => {
+    const c = counts.data;
+    if (!c) return '…';
+    switch (v) {
+      case 'uninvoiced':
+        return c.uninvoiced;
+      case 'all':
+        return c.invoices;
+      case 'unpaid':
+        return euros(c.unpaidCents);
+      case 'late':
+        return c.late;
+      case 'deviating':
+        return c.deviating;
+      case 'payments':
+        return c.unmatchedPayments;
+    }
+  };
+  const attention = (v: View) => !!counts.data && ((v === 'late' && counts.data.late > 0) || (v === 'deviating' && counts.data.deviating > 0) || (v === 'payments' && counts.data.unmatchedPayments > 0));
 
   return (
     <section>
@@ -199,54 +226,26 @@ export function InvoicingAdmin() {
           {t('invoices.new')}
         </Button>
       </div>
-      <div className="toolbar filters">
-        <SelectInput label={t('common.status')} value={status} onChange={setStatus} empty={t('common.all')} options={statuses.map((s) => ({ value: s, label: t(`invoices.status.${s}`) }))} />
-        <SelectInput label={t('pricing.company')} value={companyId} onChange={setCompanyId} empty={t('common.all')} options={(companies.data ?? []).map((c) => ({ value: c.id, label: c.name }))} />
-      </div>
-      <ErrorMessage error={invoices.error} />
-      {invoices.isPending ? (
-        <Loading />
-      ) : (invoices.data ?? []).length === 0 ? (
-        <Empty>{t('invoices.none')}</Empty>
-      ) : (
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>{t('invoices.numberHead')}</th>
-                <th>{t('pricing.company')}</th>
-                <th>{t('invoices.periodHead')}</th>
-                <th className="num">{t('invoices.jobsHead')}</th>
-                <th>{t('common.status')}</th>
-                <th className="num">{t('invoices.total')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {invoices.data!.map((inv) => (
-                <tr key={inv.id}>
-                  <td>
-                    <button type="button" className="row-link" onClick={() => setOpen(inv.id)}>
-                      {inv.number ?? t('invoices.draft')}
-                    </button>
-                  </td>
-                  <td>{inv.companyName}</td>
-                  <td>
-                    {day(inv.periodStart)} – {day(inv.periodEnd)}
-                  </td>
-                  <td className="num">{inv.jobCount}</td>
-                  <td>
-                    <InvoiceStatusChip invoice={inv} />
-                  </td>
-                  <td className="num">{euros(inv.totalCents)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <nav className="tiles" aria-label={t('invoicing.views')}>
+        {VIEWS.map((v) => (
+          <Tile
+            key={v}
+            icon={ICONS[v]}
+            label={t(`invoicing.view.${v}`)}
+            value={value(v)}
+            active={view === v}
+            attention={attention(v)}
+            onClick={() => setParams(v === 'uninvoiced' ? {} : { view: v }, { replace: true })}
+          />
+        ))}
+      </nav>
+      {view === 'uninvoiced' && <ToInvoiceView companies={list} onOpen={setOpen} />}
+      {(view === 'all' || view === 'unpaid' || view === 'deviating') && <InvoiceListView key={view} view={view} companies={list} onOpen={setOpen} />}
+      {view === 'late' && <LateView companies={list} intervalDays={intervalDays} onOpen={setOpen} />}
+      {view === 'payments' && <PaymentsView onOpen={setOpen} />}
       {creating && (
         <NewInvoiceDialog
-          companies={companies.data ?? []}
+          companies={list}
           onClose={() => setCreating(false)}
           onCreated={(id) => {
             setCreating(false);
@@ -265,6 +264,7 @@ function NewInvoiceDialog({ companies, onClose, onCreated }: { companies: Compan
   const queryClient = useQueryClient();
   const [companyId, setCompanyId] = useState<string | null>(null);
   const [left, setLeft] = useState<Set<string>>(new Set());
+  const [showUnpriced, setShowUnpriced] = useState(false);
   const billable = useQuery({
     queryKey: ['invoices', 'uninvoiced', companyId],
     queryFn: () => api.get<UninvoicedJob[]>(`/invoices/uninvoiced?immoCompanyId=${companyId}`),
@@ -273,6 +273,7 @@ function NewInvoiceDialog({ companies, onClose, onCreated }: { companies: Compan
   const free = (billable.data ?? []).filter((j) => !j.draftInvoiceId);
   const onDraft = (billable.data ?? []).length - free.length;
   const priced = free.filter((j) => j.price.workCents !== null);
+  const unpriced = free.length - priced.length;
   const selected = new Set(priced.filter((j) => !left.has(j.id)).map((j) => j.id));
   const create = useMutation({
     mutationFn: () => api.post<InvoiceDetail>('/invoices', { immoCompanyId: companyId, jobIds: [...selected] }),
@@ -303,9 +304,14 @@ function NewInvoiceDialog({ companies, onClose, onCreated }: { companies: Compan
           ) : (
             <>
               <p className="muted">{t('invoices.pickJobs')}</p>
-              {free.length > priced.length && <p className="alert alert-warning">{t('invoices.unpricedWarning', { n: free.length - priced.length })}</p>}
+              {unpriced > 0 && (
+                <>
+                  <p className="alert alert-warning">{t('invoices.unpricedWarning', { n: unpriced })}</p>
+                  <Checkbox label={t('invoicing.showUnpriced', { n: unpriced })} checked={showUnpriced} onChange={setShowUnpriced} />
+                </>
+              )}
               <UninvoicedTable
-                jobs={free}
+                jobs={showUnpriced ? free : priced}
                 selected={selected}
                 onToggle={(id, on) =>
                   setLeft((old) => {
@@ -325,70 +331,6 @@ function NewInvoiceDialog({ companies, onClose, onCreated }: { companies: Compan
           <Button variant="primary" disabled={selected.size === 0} busy={create.isPending} onClick={() => create.mutate()}>
             {t('invoices.createDraft', { n: selected.size })}
           </Button>
-        </div>
-      </div>
-    </Dialog>
-  );
-}
-
-/** One invoice: its lines; a draft can lose jobs, be deleted or issued; an issued one can be marked paid. */
-function InvoiceDialog({ id, onClose }: { id: string; onClose: () => void }) {
-  const { t, date } = useI18n();
-  const queryClient = useQueryClient();
-  const invoice = useQuery({ queryKey: ['invoice', id], queryFn: () => api.get<InvoiceDetail>(`/invoices/${id}`) });
-  const refresh = () => {
-    queryClient.invalidateQueries({ queryKey: ['invoices'] });
-    queryClient.invalidateQueries({ queryKey: ['invoice', id] });
-  };
-  const removeJob = useMutation({ mutationFn: (jobId: string) => api.delete(`/invoices/${id}/jobs/${jobId}`), onSuccess: refresh });
-  const issue = useMutation({ mutationFn: () => api.post(`/invoices/${id}/issue`, {}), onSuccess: refresh });
-  const paid = useMutation({ mutationFn: () => api.post(`/invoices/${id}/paid`, {}), onSuccess: refresh });
-  const remove = useMutation({
-    mutationFn: () => api.delete(`/invoices/${id}`),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['invoices'] });
-      onClose();
-    },
-  });
-  const [confirmIssue, setConfirmIssue] = useState(false);
-  const inv = invoice.data;
-  const draft = inv?.status === 'DRAFT';
-  const day = (d: string | null) => (d ? date(d, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
-
-  return (
-    <Dialog title={inv ? `${inv.number ?? t('invoices.draft')} · ${inv.companyName}` : t('common.loading')} open onClose={onClose}>
-      <div className="stack wide-dialog">
-        {inv && (
-          <p className="meta">
-            <InvoiceStatusChip invoice={inv} />
-            <span className="muted">
-              {t('invoices.period', { from: day(inv.periodStart), to: day(inv.periodEnd) })}
-              {inv.issuedAt && ` · ${t('invoices.issuedOn', { date: day(inv.issuedAt) })}`}
-              {inv.dueDate && ` · ${t('invoices.due', { date: day(inv.dueDate) })}`}
-              {inv.paidAt && ` · ${t('invoices.paidOn', { date: day(inv.paidAt) })}`}
-            </span>
-          </p>
-        )}
-        <InvoiceLines id={id} onRemoveJob={draft ? (jobId) => removeJob.mutate(jobId) : undefined} removing={removeJob.isPending ? removeJob.variables : null} />
-        <ErrorMessage error={invoice.error ?? removeJob.error ?? issue.error ?? paid.error ?? remove.error} />
-        {confirmIssue && <p className="alert alert-warning">{t('invoices.issueConfirm')}</p>}
-        <div className="actions">
-          <Button onClick={onClose}>{t('common.close')}</Button>
-          {draft && (
-            <>
-              <Button variant="danger" busy={remove.isPending} onClick={() => remove.mutate()}>
-                {t('invoices.deleteDraft')}
-              </Button>
-              <Button variant="primary" busy={issue.isPending} disabled={inv.jobCount === 0} onClick={() => (confirmIssue ? issue.mutate() : setConfirmIssue(true))}>
-                {confirmIssue ? t('invoices.issueYes') : t('invoices.issue')}
-              </Button>
-            </>
-          )}
-          {inv?.status === 'ISSUED' && (
-            <Button variant="primary" busy={paid.isPending} onClick={() => paid.mutate()}>
-              {t('invoices.markPaid')}
-            </Button>
-          )}
         </div>
       </div>
     </Dialog>

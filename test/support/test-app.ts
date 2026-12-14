@@ -90,7 +90,7 @@ export async function createTestApp() {
     geocoder,
     /** Sent mail, oldest first. */
     get mails() {
-      return mailbox.mails.map((m) => ({ to: m.to[0].address, subject: m.subject, text: m.text ?? '' }));
+      return mailbox.mails.map((m) => ({ to: m.to[0].address, subject: m.subject, text: m.text ?? '', attachments: m.attachments.map((a) => a.filename ?? '') }));
     },
     http,
     createUser,

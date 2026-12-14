@@ -22,6 +22,17 @@ export const SETTING_DEFINITIONS = {
   /** Every invoice period, one invoice per immo company. */
   invoicePeriod: { schema: z.enum(['WEEK', 'MONTH', 'QUARTER']), initial: 'MONTH' },
   invoiceDueDays: { schema: z.int().min(0), initial: 30 },
+  /** ImmoBoost as it appears on its invoices (PDF) and payment reminders. */
+  invoiceIssuerName: { schema: z.string().max(200), initial: 'ImmoBoost' },
+  /** Postal address, one line per line. */
+  invoiceIssuerAddress: { schema: z.string().max(500), initial: '' },
+  invoiceIssuerVatNumber: { schema: z.string().max(50), initial: '' },
+  /** Account the customers pay to: printed with the structured communication. */
+  invoiceIssuerIban: { schema: z.string().max(50), initial: '' },
+  invoiceIssuerBic: { schema: z.string().max(20), initial: '' },
+  invoiceIssuerEmail: { schema: z.string().max(200), initial: '' },
+  /** Days after a reminder before the late invoices page proposes the next one. */
+  reminderIntervalDays: { schema: z.int().min(1).max(90), initial: 14 },
   /** Estimated duration of a job whose type and installation method give none. */
   defaultJobMinutes: { schema: z.int().min(1), initial: 30 },
   /** Working hours of installers without a weekly schedule of their own (on working weekdays). */

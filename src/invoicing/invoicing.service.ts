@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, asc, desc, eq, inArray, like, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, like, lt, ne, sql } from 'drizzle-orm';
 import { isImmoUser, type Actor } from '../auth/actor.js';
 import type { Database, Tx } from '../db/database.js';
 import {
@@ -8,6 +8,8 @@ import {
   advertisementTypes,
   immoCompanies,
   invoiceLines,
+  invoiceReminders,
+  payments,
   invoices,
   jobs,
   jobStatuses,
@@ -20,6 +22,8 @@ import { PricingService, type JobPrice } from '../pricing/pricing.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { localDate } from '../workflow/working-days.js';
 import type { CreateInvoice, ListInvoices } from './invoicing.schemas.js';
+import { PaymentsService } from './payments.service.js';
+import { structuredReferenceFor } from './structured-reference.js';
 
 /** Immo users never see drafts: those are ImmoBoost's work in progress. */
 const VISIBLE_TO_CUSTOMERS = ['ISSUED', 'PAID'] as const;
@@ -38,11 +42,17 @@ export class InvoicingService {
     private readonly pricing: PricingService,
     private readonly settings: SettingsService,
     private readonly jobStatus: JobStatusService,
+    private readonly payments: PaymentsService,
   ) {}
 
+  /**
+   * Invoices, newest first. `view` narrows to the admin's work lists: unpaid (issued, open),
+   * overdue (unpaid and past the due date, oldest due first) or deviating (paid another amount).
+   */
   async list(actor: Actor, f: ListInvoices) {
+    const today = f.view === 'overdue' ? localDate(new Date(), await this.settings.get('timeZone')) : null;
     return this.db
-      .select({ ...invoiceSummary, companyName: immoCompanies.name, jobCount: jobCount })
+      .select({ ...invoiceSummary, companyName: immoCompanies.name, billingEmail: immoCompanies.billingEmail, jobCount, reminderCount, lastReminderAt })
       .from(invoices)
       .innerJoin(immoCompanies, eq(immoCompanies.id, invoices.immoCompanyId))
       .where(
@@ -50,14 +60,35 @@ export class InvoicingService {
           this.scope(actor),
           f.immoCompanyId ? eq(invoices.immoCompanyId, f.immoCompanyId) : undefined,
           f.status ? eq(invoices.status, f.status) : undefined,
+          f.view === 'unpaid' || f.view === 'overdue' ? eq(invoices.status, 'ISSUED') : undefined,
+          today ? lt(invoices.dueDate, today) : undefined,
+          f.view === 'deviating' ? and(inArray(invoices.status, ['ISSUED', 'PAID']), gt(invoices.paidCents, 0), ne(invoices.paidCents, invoices.totalCents)) : undefined,
         ),
       )
-      .orderBy(desc(invoices.createdAt));
+      .orderBy(...(f.view === 'overdue' || f.view === 'unpaid' ? [asc(invoices.dueDate), asc(invoices.number)] : [desc(invoices.createdAt)]));
+  }
+
+  /** The figures on the admin's invoicing tiles. */
+  async counts(actor: Actor) {
+    const today = localDate(new Date(), await this.settings.get('timeZone'));
+    const [[row], uninvoiced, [unmatched]] = await Promise.all([
+      this.db
+        .select({
+          invoices: sql<number>`count(*)`.mapWith(Number),
+          unpaidCents: sql<number>`coalesce(sum(${invoices.totalCents} - ${invoices.paidCents}) filter (where ${invoices.status} = 'ISSUED'), 0)`.mapWith(Number),
+          late: sql<number>`count(*) filter (where ${invoices.status} = 'ISSUED' and ${invoices.dueDate} < ${today})`.mapWith(Number),
+          deviating: sql<number>`count(*) filter (where ${invoices.status} in ('ISSUED', 'PAID') and ${invoices.paidCents} > 0 and ${invoices.paidCents} <> ${invoices.totalCents})`.mapWith(Number),
+        })
+        .from(invoices),
+      this.uninvoiced(actor),
+      this.db.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(payments).where(eq(payments.match, 'UNMATCHED')),
+    ]);
+    return { ...row, uninvoiced: uninvoiced.filter((j) => j.price.workCents !== null).length, unmatchedPayments: unmatched.n };
   }
 
   async get(actor: Actor, id: string, db: Database | Tx = this.db) {
     const [invoice] = await db
-      .select({ ...invoiceSummary, companyName: immoCompanies.name, jobCount })
+      .select({ ...invoiceSummary, companyName: immoCompanies.name, billingEmail: immoCompanies.billingEmail, jobCount, reminderCount, lastReminderAt })
       .from(invoices)
       .innerJoin(immoCompanies, eq(immoCompanies.id, invoices.immoCompanyId))
       .where(and(eq(invoices.id, id), this.scope(actor)));
@@ -195,7 +226,7 @@ export class InvoicingService {
       const number = await this.nextNumber(tx, today.slice(0, 4));
       await tx
         .update(invoices)
-        .set({ status: 'ISSUED', number, issuedAt: new Date(), dueDate: addDays(today, dueDays) })
+        .set({ status: 'ISSUED', number, structuredReference: structuredReferenceFor(number), issuedAt: new Date(), dueDate: addDays(today, dueDays) })
         .where(eq(invoices.id, invoice.id));
 
       const invoiced = await defaultJobStatusId(tx, 'INVOICED');
@@ -206,16 +237,11 @@ export class InvoicingService {
     return this.get(actor, id);
   }
 
+  /** Paid in full, by hand: records a payment of what is still open. */
   async markPaid(actor: Actor, id: string) {
-    const [row] = await this.db
-      .update(invoices)
-      .set({ status: 'PAID', paidAt: new Date() })
-      .where(and(eq(invoices.id, id), eq(invoices.status, 'ISSUED')))
-      .returning({ id: invoices.id });
-    if (!row) {
-      await this.get(actor, id); // 404 when it doesn't exist
-      throw new ConflictException('Only an issued invoice can be marked as paid');
-    }
+    const invoice = await this.get(actor, id); // 404 when it doesn't exist
+    if (invoice.status !== 'ISSUED') throw new ConflictException('Only an issued invoice can be marked as paid');
+    await this.payments.addManual(actor, id, {});
     return this.get(actor, id);
   }
 
@@ -369,8 +395,15 @@ const invoiceSummary = {
   issuedAt: invoices.issuedAt,
   dueDate: invoices.dueDate,
   paidAt: invoices.paidAt,
+  structuredReference: invoices.structuredReference,
+  paidCents: invoices.paidCents,
   createdAt: invoices.createdAt,
 };
+
+const reminderCount = sql<number>`(select count(*) from ${invoiceReminders} where ${invoiceReminders.invoiceId} = ${invoices.id})`.mapWith(Number);
+const lastReminderAt = sql<string | null>`(select max(${invoiceReminders.sentAt}) from ${invoiceReminders} where ${invoiceReminders.invoiceId} = ${invoices.id})`.mapWith(
+  (v: string | Date | null) => (v === null ? null : new Date(v).toISOString()),
+);
 
 const jobCount = sql<number>`(select count(distinct ${invoiceLines.jobId}) from ${invoiceLines} where ${invoiceLines.invoiceId} = ${invoices.id})`.mapWith(Number);
 

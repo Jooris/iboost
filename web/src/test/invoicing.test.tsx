@@ -54,6 +54,11 @@ const invoice = {
   paidAt: null,
   createdAt: '2026-12-01T09:00:00Z',
   jobCount: 2,
+  structuredReference: '202600000192',
+  paidCents: 0,
+  billingEmail: 'boekhouding@immo-a.be',
+  reminderCount: 0,
+  lastReminderAt: null,
 };
 const line = (id: string, description: string, total: number, itemId: string | null = null) => ({
   id,
@@ -119,6 +124,9 @@ describe('admin invoicing', () => {
     const dialog = await screen.findByRole('dialog');
     const kerk = await within(dialog).findByRole('checkbox', { name: /Kerkstraat/ });
     expect((kerk as HTMLInputElement).checked).toBe(true);
+    // Work without a price is hidden until asked for, and can't be ticked.
+    expect(within(dialog).queryByRole('checkbox', { name: /Meir/ })).toBeNull();
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Werk zonder prijs tonen (1)' }));
     expect((within(dialog).getByRole('checkbox', { name: /Meir/ }) as HTMLInputElement).disabled).toBe(true);
     expect(within(dialog).queryByRole('checkbox', { name: /Lange Gasthuisstraat/ })).toBeNull();
     expect(within(dialog).getByText(/1 opdrachten staan al op een ontwerpfactuur/)).toBeTruthy();
@@ -140,7 +148,7 @@ describe('admin invoicing', () => {
       'DELETE /api/invoices/inv1/jobs/j-old': [200, { ...draft, lines: [] }],
       'POST /api/invoices/inv1/issue': [200, { ...invoice, lines: [] }],
     });
-    renderApp(<SignedIn><InvoicingAdmin /></SignedIn>, { path: '/admin/invoicing' });
+    renderApp(<SignedIn><InvoicingAdmin /></SignedIn>, { path: '/admin/invoicing?view=all' });
 
     await userEvent.click(await screen.findByRole('button', { name: 'Ontwerp' }));
     const dialog = await screen.findByRole('dialog');
@@ -154,5 +162,91 @@ describe('admin invoicing', () => {
     expect(calls.some((c) => c.path.endsWith('/issue'))).toBe(false);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Ja, uitreiken' }));
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/invoices/inv1/issue')).toBe(true));
+  });
+
+  it('shows uninvoiced work per customer, collapsed, without unpriced work unless asked, and drafts from a group', async () => {
+    const other = { ...job('j9', 'Grote Markt', price(5000)), immoCompanyId: 'c2' };
+    const calls = fakeApi({
+      'GET /api/auth/me': [200, admin],
+      'GET /api/config': [200, config],
+      'GET /api/immo-companies': [200, [{ id: 'c1', name: 'Immo A' }, { id: 'c2', name: 'Immo B' }]],
+      'GET /api/invoices/counts': [200, { uninvoiced: 3, invoices: 1, unpaidCents: 9680, late: 0, deviating: 0, unmatchedPayments: 0 }],
+      'GET /api/invoices/uninvoiced': [200, [job('j1', 'Kerkstraat', price(4000)), job('j3', 'Meir', price(null)), other]],
+      'POST /api/invoices': [201, { ...invoice, id: 'new', status: 'DRAFT', number: null, lines: [] }],
+      'GET /api/invoices/new': [200, { ...invoice, id: 'new', status: 'DRAFT', number: null, lines: [] }],
+    });
+    renderApp(<SignedIn><InvoicingAdmin /></SignedIn>, { path: '/admin/invoicing' });
+
+    const groupA = await screen.findByRole('button', { name: /Immo A/ });
+    expect(groupA.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByRole('button', { name: /Immo B/ })).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: /Kerkstraat/ })).toBeNull();
+
+    await userEvent.click(groupA);
+    expect(await screen.findByRole('checkbox', { name: /Kerkstraat/ })).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: /Meir/ })).toBeNull();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Werk zonder prijs tonen (1)' }));
+    expect(await screen.findByRole('checkbox', { name: /Meir/ })).toBeTruthy();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ontwerp maken met 1 opdrachten' }));
+    await waitFor(() => expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ immoCompanyId: 'c1', jobIds: ['j1'] }));
+  });
+
+  it('lists late invoices and sends a reminder with a note', async () => {
+    const late = { ...invoice, dueDate: '2026-01-31', reminderCount: 1, lastReminderAt: '2026-02-10T09:00:00Z' };
+    const calls = fakeApi({
+      'GET /api/auth/me': [200, admin],
+      'GET /api/config': [200, { ...config, settings: { reminderIntervalDays: 14 } }],
+      'GET /api/immo-companies': [200, [{ id: 'c1', name: 'Immo A' }]],
+      'GET /api/invoices': [200, [late]],
+      'POST /api/invoices/inv1/reminders': [201, []],
+    });
+    renderApp(<SignedIn><InvoicingAdmin /></SignedIn>, { path: '/admin/invoicing?view=late' });
+
+    expect(await screen.findByText(/1 verstuurd, laatste op/)).toBeTruthy();
+    await waitFor(() => expect(calls.some((c) => c.method === 'GET' && c.path === '/api/invoices')).toBe(true));
+    await userEvent.click(screen.getAllByRole('button', { name: 'Herinnering sturen' })[0]);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/boekhouding@immo-a\.be/)).toBeTruthy();
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /Persoonlijke boodschap/ }), 'Graag snel.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Versturen' }));
+    await waitFor(() => expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ note: 'Graag snel.' }));
+  });
+
+  it('imports a bank statement and puts an unmatched payment on an invoice', async () => {
+    const payment = {
+      id: 'pay1',
+      invoiceId: null,
+      amountCents: 2100,
+      valueDate: '2026-12-06',
+      structuredReference: null,
+      communication: 'rest factuur',
+      counterpartyName: 'Immo A BV',
+      counterpartyAccount: 'BE71096123456769',
+      source: 'CODA',
+      match: 'UNMATCHED',
+      note: null,
+      createdAt: '2026-12-06T10:00:00Z',
+    };
+    const calls = fakeApi({
+      'GET /api/auth/me': [200, admin],
+      'GET /api/config': [200, config],
+      'GET /api/immo-companies': [200, [{ id: 'c1', name: 'Immo A' }]],
+      'GET /api/payments': [200, [payment]],
+      'GET /api/invoices': [200, [invoice]],
+      'POST /api/payments/import': [200, { found: 3, duplicates: 0, matched: 1, deviating: 1, unmatched: 1 }],
+      'PATCH /api/payments/pay1': [200, { ...payment, invoiceId: 'inv1', match: 'DEVIATING' }],
+    });
+    renderApp(<SignedIn><InvoicingAdmin /></SignedIn>, { path: '/admin/invoicing?view=payments' });
+
+    await userEvent.upload(await screen.findByLabelText('CODA-bestand'), new File(['0000'], 'statement.cod', { type: 'text/plain' }));
+    expect(await screen.findByText(/3 betalingen gelezen: 1 gekoppeld, 1 met afwijkend bedrag, 1 met de hand te koppelen/)).toBeTruthy();
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/api/payments/import')).toBe(true);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Aan factuur koppelen' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.selectOptions(await within(dialog).findByRole('combobox', { name: 'Factuur' }), 'inv1');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Opslaan' }));
+    await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ invoiceId: 'inv1' }));
   });
 });
