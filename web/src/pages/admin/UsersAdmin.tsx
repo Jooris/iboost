@@ -8,6 +8,7 @@ import { useFormState } from '../../components/form-state';
 import { Button, Chip, Dialog, Empty, ErrorMessage, Loading } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n-context';
 import type { MessageKey } from '../../i18n/messages';
+import { TransferCard } from '../../components/TransferCard';
 
 const ROLES: Role[] = ['ADMIN', 'PLANNER', 'INSTALLER', 'IMMO_ADMIN', 'IMMO_AGENT'];
 const IMMO_ROLES: Role[] = ['IMMO_ADMIN', 'IMMO_AGENT'];
@@ -95,6 +96,7 @@ export function UsersAdmin() {
           }}
         />
       )}
+      <TransferCard section="users" />
     </section>
   );
 }

@@ -10,6 +10,7 @@ import { useFormState } from '../../components/form-state';
 import { Button, Chip, Dialog, Empty, ErrorMessage, Field, Loading } from '../../components/ui';
 import { formatAddress } from '../../format';
 import { useI18n } from '../../i18n/i18n-context';
+import { TransferCard } from '../../components/TransferCard';
 
 const LOCALES = [
   { value: 'nl' as Locale, label: 'Nederlands' },
@@ -79,6 +80,7 @@ export function CompaniesAdmin() {
           }}
         />
       )}
+      <TransferCard section="companies" />
     </section>
   );
 }

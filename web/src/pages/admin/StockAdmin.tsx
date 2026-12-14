@@ -5,6 +5,7 @@ import type { CatalogItem, StockLevel, StockLocation, StockMovement } from '../.
 import { NumberInput, SelectInput, TextInput } from '../../components/form';
 import { Button, Card, Dialog, Empty, ErrorMessage, Loading } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n-context';
+import { TransferCard } from '../../components/TransferCard';
 
 const PAGE = 50;
 
@@ -187,6 +188,7 @@ export function StockAdmin() {
           onClose={() => setDialog(null)}
         />
       )}
+      <TransferCard section="stock" />
     </section>
   );
 }

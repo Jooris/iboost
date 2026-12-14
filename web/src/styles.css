@@ -733,3 +733,6 @@ td.minus { color: var(--danger); }
 .call-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .call-button { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 0; line-height: 1.25; text-decoration: none; }
 .user-phone { padding: 0; text-align: left; font-size: 0.8rem; }
+.transfer { margin-top: 1.5rem; }
+.transfer-actions { justify-content: flex-start; }
+.transfer-keys { margin: 0.25rem 0 0; padding-left: 1.2rem; max-height: 12rem; overflow: auto; font-size: 0.9rem; }

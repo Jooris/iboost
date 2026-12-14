@@ -8,6 +8,7 @@ import { emptyLabels, useFormState } from '../../components/form-state';
 import { Button, Card, Chip, Dialog, Empty, ErrorMessage, Field, Loading, StatusBadge } from '../../components/ui';
 import { useI18n } from '../../i18n/i18n-context';
 import type { MessageKey } from '../../i18n/messages';
+import { TransferCard } from '../../components/TransferCard';
 
 const useFullConfig = () => useQuery({ queryKey: ['config'], queryFn: () => api.get<FullConfig>('/config'), staleTime: 0 });
 
@@ -141,6 +142,7 @@ export function ListsAdmin() {
           }}
         />
       )}
+      <TransferCard section="lists" />
     </section>
   );
 }
@@ -290,6 +292,7 @@ export function TransitionsAdmin() {
           }}
         />
       )}
+      <TransferCard section="transitions" />
     </section>
   );
 }
@@ -396,6 +399,7 @@ export function HolidaysAdmin() {
         </div>
       )}
       {adding && <HolidayDialog onClose={() => setAdding(false)} onSaved={() => (setAdding(false), refresh())} />}
+      <TransferCard section="holidays" />
     </section>
   );
 }
@@ -462,6 +466,7 @@ export function SettingsAdmin() {
           <SettingRow key={s.key} setting={s} value={config.data?.settings[s.key]} />
         ))}
       </Card>
+      <TransferCard section="settings" />
     </section>
   );
 }

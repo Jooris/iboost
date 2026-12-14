@@ -40,6 +40,18 @@ After an update that adds settings, run `npm run db:seed` again: it only adds wh
 
 `admin:create` makes the first ImmoBoost admin. After that, admins invite everyone else.
 
+### Download and upload (JSON)
+
+Every admin maintenance screen (users, companies, working hours, stock, warehouses & vans, items,
+installation methods, lists, status rules, public holidays, prices, settings) has a
+"Download & upload" card. The download is a JSON file (`GET /api/transfer/:screen`) whose rows refer
+to other data by code, SKU, e-mail, name or license plate, never by database id, so a file can move
+from one installation to another. An upload (`POST /api/transfer/:screen`, multipart `file`) is
+first checked with `?dryRun=true`, which shows what is new and what changes; the import then
+creates or updates every row in the file, all or nothing. Data not in the file is left alone; lists
+inside a row (a method's grounds and materials, an installer's absences) are replaced. New users get
+an invitation mail; a stock upload is booked as an inventory count.
+
 Email goes through SMTP when `SMTP_URL` is set; for now that is a Gmail account with an app
 password (see `.env.example`). Without it, mails are written to the server log, invitation
 links included; the app refuses to start that way with `NODE_ENV=production`. A personal Gmail
