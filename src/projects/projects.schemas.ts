@@ -35,6 +35,12 @@ export const listProjectsSchema = z.strictObject({
   statusId: z.uuid().optional(),
   responsibleAgentId: z.uuid().optional(),
   immoCompanyId: z.uuid().optional(),
+  /** Comma-separated company ids: a project of any of them. Immo users stay limited to their own company. */
+  immoCompanyIds: z
+    .string()
+    .transform((v) => v.split(',').filter(Boolean))
+    .pipe(z.array(z.uuid()).min(1).max(200))
+    .optional(),
   /** Street, city, postal code or reference. */
   q: z.string().trim().min(1).max(100).optional(),
   createdFrom: z.iso.date().optional(),

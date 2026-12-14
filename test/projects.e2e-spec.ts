@@ -232,4 +232,45 @@ describe('Projects, advertisements and jobs (e2e)', () => {
     expect(second.nextCursor).toBeNull();
     expect(new Set([...first.items, ...second.items].map((p: { id: string }) => p.id)).size).toBe(3);
   });
+
+  describe('filtering on immo companies', () => {
+    let a: string, b: string, c: string;
+    const companiesOf = (items: { immoCompanyName: string }[]) => [...new Set(items.map((p) => p.immoCompanyName))].sort();
+
+    beforeAll(async () => {
+      const ids = Object.fromEntries((await t.db.select().from(s.immoCompanies)).map((r) => [r.name, r.id]));
+      [a, b] = [ids['Immo A'], ids['Immo B']];
+      const [third] = await t.db
+        .insert(s.immoCompanies)
+        .values({ name: 'Immo C', street: 'Meir', houseNumber: '2', postalCode: '2000', city: 'Antwerpen' })
+        .returning();
+      c = third.id;
+      await t.createUser('IMMO_AGENT', { email: 'agent@c.be', immoCompanyId: c, password: pw });
+      const agentC = await t.signIn('agent@c.be', pw);
+      const body = { street: 'Lange Lozanastraat', houseNumber: '1', postalCode: '2018', city: 'Antwerpen', purposeId: ref('purposes', 'FOR_SALE'), realEstateTypeId: ref('real-estate-types', 'HOUSE') };
+      await t.http().post('/api/projects').set('Cookie', agentB).send(body).expect(201);
+      await t.http().post('/api/projects').set('Cookie', agentC).send(body).expect(201);
+    });
+
+    it('gives the office the projects of the chosen companies together, with their names', async () => {
+      const all = (await t.http().get('/api/projects?state=all').set('Cookie', planner).expect(200)).body.items;
+      expect(companiesOf(all)).toEqual(['Immo A', 'Immo B', 'Immo C']);
+      const two = (await t.http().get(`/api/projects?state=all&immoCompanyIds=${a},${c}`).set('Cookie', planner).expect(200)).body.items;
+      expect(companiesOf(two)).toEqual(['Immo A', 'Immo C']);
+      const one = (await t.http().get(`/api/projects?state=all&immoCompanyId=${b}`).set('Cookie', planner).expect(200)).body.items;
+      expect(companiesOf(one)).toEqual(['Immo B']);
+    });
+
+    it("keeps an immo user to their own company, even when they ask for another's", async () => {
+      const other = (await t.http().get(`/api/projects?state=all&immoCompanyIds=${b}`).set('Cookie', agentA).expect(200)).body.items;
+      expect(other).toEqual([]);
+      const both = (await t.http().get(`/api/projects?state=all&immoCompanyIds=${a},${b}`).set('Cookie', agentA).expect(200)).body.items;
+      expect(both.length).toBeGreaterThan(0);
+      expect(companiesOf(both)).toEqual(['Immo A']);
+    });
+
+    it('refuses an id that is not a uuid', async () => {
+      await t.http().get(`/api/projects?immoCompanyIds=${a},nope`).set('Cookie', planner).expect(400);
+    });
+  });
 });

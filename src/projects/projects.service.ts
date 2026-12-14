@@ -7,6 +7,7 @@ import { contactsFor } from '../contacts/contacts.js';
 import type { Database, Tx } from '../db/database.js';
 import {
   advertisements,
+  immoCompanies,
   installationMethods,
   items,
   jobs,
@@ -42,6 +43,7 @@ import type {
 const projectColumns = {
   id: projects.id,
   immoCompanyId: projects.immoCompanyId,
+  immoCompanyName: immoCompanies.name,
   responsibleAgentId: projects.responsibleAgentId,
   reference: projects.reference,
   street: projects.street,
@@ -96,6 +98,7 @@ export class ProjectsService {
       f.statusId ? eq(projects.statusId, f.statusId) : undefined,
       f.responsibleAgentId ? eq(projects.responsibleAgentId, f.responsibleAgentId) : undefined,
       f.immoCompanyId ? eq(projects.immoCompanyId, f.immoCompanyId) : undefined,
+      f.immoCompanyIds ? inArray(projects.immoCompanyId, f.immoCompanyIds) : undefined,
       f.createdFrom ? gte(projects.createdAt, new Date(`${f.createdFrom}T00:00:00Z`)) : undefined,
       f.createdTo ? lt(projects.createdAt, sql`(${f.createdTo}::date + 1)`) : undefined,
       f.q
@@ -112,6 +115,7 @@ export class ProjectsService {
       .select(projectColumns)
       .from(projects)
       .innerJoin(projectStatuses, eq(projectStatuses.id, projects.statusId))
+      .innerJoin(immoCompanies, eq(immoCompanies.id, projects.immoCompanyId))
       .where(and(...conditions))
       .orderBy(desc(projects.createdAt), desc(projects.id))
       .limit(f.limit + 1);
@@ -128,6 +132,7 @@ export class ProjectsService {
       .select(projectColumns)
       .from(projects)
       .innerJoin(projectStatuses, eq(projectStatuses.id, projects.statusId))
+      .innerJoin(immoCompanies, eq(immoCompanies.id, projects.immoCompanyId))
       .where(and(eq(projects.id, id), this.scope(actor)));
     if (!project) throw new NotFoundException('Project not found');
 
