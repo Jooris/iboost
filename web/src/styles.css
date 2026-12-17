@@ -845,6 +845,10 @@ td.minus { color: var(--danger); }
 .job-card.returned { background: var(--info-soft); border-left-color: var(--info); }
 .pill-returned { color: var(--info); background: var(--info-soft); font-weight: 600; }
 .pill-draft { color: var(--warning); background: var(--warning-soft); border: 1px dashed var(--warning-line); }
+.pill-restriction { color: var(--warning); background: var(--warning-soft); font-weight: 600; }
+.restriction-note { color: var(--warning); font-weight: 600; }
+.restriction-rule { border-top: 1px solid var(--line); padding-top: 0.75rem; }
+.restriction-rule:first-child { border-top: 0; padding-top: 0; }
 .pill-danger { color: var(--danger); background: var(--danger-soft); }
 
 /* A break in a day plan. */
@@ -945,3 +949,8 @@ td.minus { color: var(--danger); }
 .van-billboards h3 { margin: 0.75rem 0 0.5rem; }
 .job-billboard { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.25rem; }
 td.num.negative { color: var(--danger, #dc2626); }
+
+/* Nightly jobs: one card per job, then the log. */
+.nightly-jobs { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+.nightly-log td { vertical-align: top; }
+.nightly-actions li { font-size: 0.9rem; padding: 0.1rem 0; }

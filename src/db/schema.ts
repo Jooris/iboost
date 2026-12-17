@@ -85,7 +85,23 @@ export type DayPlanWarning =
   | { code: 'NOT_WORKING' }
   | { code: 'ABSENT' }
   | { code: 'HOLIDAY' }
-  | { code: 'DEADLINE'; jobId: string; deadline: string; daysLate: number };
+  | { code: 'DEADLINE'; jobId: string; deadline: string; daysLate: number }
+  /** The job's visit falls outside its project's planning restriction (day or hours). */
+  | { code: 'RESTRICTION'; jobId: string };
+
+/**
+ * One rule of a project's planning restriction: work there may only be done when one of the
+ * rules holds for the whole visit. `from` null = from the start of the day, `to` null = until
+ * its end. No rules (null) = any working day, any time.
+ */
+export type PlanningRestrictionRule = {
+  /** ISO weekdays, 1 = Monday … 7 = Sunday. */
+  weekdays: number[];
+  /** HH:MM */
+  from: string | null;
+  /** HH:MM */
+  to: string | null;
+};
 
 /** A break in a day plan, after a job stop (null = before the first one). */
 export type DayPlanBreak = { id: string; afterStopId: string | null; minutes: number };
@@ -478,6 +494,8 @@ export const projects = pgTable(
       .notNull()
       .references(() => projectStatuses.id),
     accessNotes: text('access_notes'),
+    /** When work may be done there; set by the requester or the office, kept by every planning. */
+    planningRestriction: jsonb('planning_restriction').$type<PlanningRestrictionRule[]>(),
     signedAt: timestamp('signed_at', { withTimezone: true }),
     closeRequestedAt: timestamp('close_requested_at', { withTimezone: true }),
     closedAt: timestamp('closed_at', { withTimezone: true }),
@@ -1098,5 +1116,59 @@ export const pushSubscriptions = pgTable(
   (t) => [
     index('push_subscriptions_user_idx').on(t.userId),
     check('push_subscriptions_webpush_keys', sql`${t.kind} <> 'webpush' or (${t.p256dh} is not null and ${t.auth} is not null)`),
+  ],
+);
+
+// ---------------------------------------------------------------- nightly jobs
+
+/** The jobs run every night just after midnight (see src/nightly). */
+export const nightlyJob = pgEnum('nightly_job', ['PUBLISH_PLANS', 'RETURN_OPEN_WORK', 'CHECK_PAYMENTS']);
+export const nightlyRunStatus = pgEnum('nightly_run_status', ['RUNNING', 'OK', 'FAILED']);
+
+/** One thing a nightly job did (or failed to do), shown in the admin's job log. */
+export type NightlyAction =
+  | { kind: 'PLAN_PUBLISHED'; dayPlanId: string; installer: string; date: string; jobs: number }
+  | { kind: 'DAY_CLOSED'; dayPlanId: string; installer: string; date: string; returnedJobs: number }
+  | { kind: 'STATEMENT_READ'; filename: string; matched: number; deviating: number; unmatched: number; duplicates: number }
+  | { kind: 'STATEMENT_FAILED'; filename: string; message: string }
+  | { kind: 'PAYMENT_OK'; paymentId: string; invoiceNumber: string | null; company: string | null; amountCents: number }
+  | {
+      kind: 'PAYMENT_DEVIATING';
+      paymentId: string;
+      invoiceNumber: string | null;
+      company: string | null;
+      amountCents: number;
+      totalCents: number;
+      paidCents: number;
+    }
+  | { kind: 'PAYMENT_UNMATCHED'; paymentId: string; amountCents: number; counterparty: string | null; communication: string | null }
+  | { kind: 'ERROR'; subject: string; message: string };
+
+/**
+ * Every run of a nightly job and what it did. A scheduled run is for the day that just ended
+ * (`day`): at most one per job and day, which also stops two app instances running it twice.
+ * Runs started by an admin are not limited.
+ */
+export const nightlyRuns = pgTable(
+  'nightly_runs',
+  {
+    id: id(),
+    job: nightlyJob().notNull(),
+    day: date({ mode: 'string' }).notNull(),
+    /** Null = scheduled; else the admin who started it. */
+    startedById: uuid('started_by_id').references(() => users.id),
+    status: nightlyRunStatus().notNull().default('RUNNING'),
+    actions: jsonb().$type<NightlyAction[]>().notNull().default([]),
+    error: text(),
+    /** CHECK_PAYMENTS: bank payments recorded up to this moment were reported; the next check goes on from here. */
+    checkedUntil: timestamp('checked_until', { withTimezone: true }),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('nightly_runs_scheduled_uq')
+      .on(t.job, t.day)
+      .where(sql`${t.startedById} is null`),
+    index('nightly_runs_started_idx').on(t.startedAt),
   ],
 );

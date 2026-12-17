@@ -67,6 +67,16 @@ export interface Address {
   country?: string;
 }
 
+/**
+ * One rule of a project's planning restriction: work there only on these weekdays (1 = Monday …
+ * 7 = Sunday), wholly between `from` and `to` (HH:MM; null = start or end of the day).
+ */
+export interface PlanningRestrictionRule {
+  weekdays: number[];
+  from: string | null;
+  to: string | null;
+}
+
 export interface Project extends Address {
   id: string;
   immoCompanyId: string;
@@ -80,6 +90,8 @@ export interface Project extends Address {
   statusId: string;
   phase: string;
   accessNotes: string | null;
+  /** When work may be done there; null: any time. */
+  planningRestriction?: PlanningRestrictionRule[] | null;
   createdAt: string;
 }
 
@@ -150,6 +162,8 @@ export interface Job {
   materialDeviates?: boolean;
   address: Address;
   location: LatLng | null;
+  /** When the project allows the work (null: any time). */
+  planningRestriction?: PlanningRestrictionRule[] | null;
 }
 
 /** A material or tool line of a job: `quantity` is the plan (0 for a material the installer added), `usedQuantity` what they confirmed when finishing (null: not confirmed). */
@@ -211,7 +225,9 @@ export interface PlanStop {
   driveSecondsFromPrevious: number;
   distanceMetersFromPrevious: number;
   projectId: string | null;
-  project: (Address & { accessNotes: string | null; immoCompany: string | null; location: LatLng | null }) | null;
+  project:
+    | (Address & { accessNotes: string | null; planningRestriction?: PlanningRestrictionRule[] | null; immoCompany: string | null; location: LatLng | null })
+    | null;
   warehouse: { name: string; location: LatLng | null } | null;
   jobs: { id: string; typeId: string; statusId: string; phase: JobPhase; deadline: string; estimatedMinutes: number; description: string | null }[];
   loads: { itemId: string; sku: string; name: string; unit: string; quantity: number }[];
@@ -253,6 +269,7 @@ export interface DaySuggestion {
   deadline: string;
   urgencyRank: number;
   estimatedMinutes: number;
+  planningRestriction?: PlanningRestrictionRule[] | null;
   /** Where it fits best among the day's visits. */
   position: number;
   jobs: { id: string; typeId: string; effect: string; deadline: string; estimatedMinutes: number; description: string | null; urgencyId: string; returnedFromDate: string | null }[];
@@ -299,7 +316,8 @@ export type DayPlanWarning =
   | { code: 'NOT_WORKING' }
   | { code: 'ABSENT' }
   | { code: 'HOLIDAY' }
-  | { code: 'DEADLINE'; jobId: string; deadline: string; daysLate: number };
+  | { code: 'DEADLINE'; jobId: string; deadline: string; daysLate: number }
+  | { code: 'RESTRICTION'; jobId: string };
 
 type PlanRef = { installerId: string; date: string; dayPlanId: string | null };
 
@@ -325,7 +343,7 @@ export interface PlanEditResult {
 export interface PlanningRunResult {
   travelTimes: 'ROAD' | 'STRAIGHT_LINE';
   plans: { id: string; installerId: string; date: string; jobCount: number }[];
-  unplanned: { jobId: string; reason: 'NO_LOCATION' | 'DOES_NOT_FIT' | 'NO_TIME' | 'DEPENDENCY' }[];
+  unplanned: { jobId: string; reason: 'NO_LOCATION' | 'DOES_NOT_FIT' | 'NO_TIME' | 'DEPENDENCY' | 'RESTRICTION' }[];
 }
 
 // ---------------------------------------------------------------- administration
@@ -674,4 +692,33 @@ export interface DayBillboards {
   bring: (Billboard & { quantity: number; inVan: number })[];
   bringBack: (Billboard & { quantity: number; inVan: number })[];
   jobs: Record<string, { direction: 'OUT' | 'IN'; quantity: number; billboard: Billboard }[]>;
+}
+
+/** The jobs run every night just after midnight. */
+export type NightlyJob = 'PUBLISH_PLANS' | 'RETURN_OPEN_WORK' | 'CHECK_PAYMENTS';
+
+/** One thing a nightly job did (or failed to do). */
+export type NightlyAction =
+  | { kind: 'PLAN_PUBLISHED'; dayPlanId: string; installer: string; date: string; jobs: number }
+  | { kind: 'DAY_CLOSED'; dayPlanId: string; installer: string; date: string; returnedJobs: number }
+  | { kind: 'STATEMENT_READ'; filename: string; matched: number; deviating: number; unmatched: number; duplicates: number }
+  | { kind: 'STATEMENT_FAILED'; filename: string; message: string }
+  | { kind: 'PAYMENT_OK'; paymentId: string; invoiceNumber: string | null; company: string | null; amountCents: number }
+  | { kind: 'PAYMENT_DEVIATING'; paymentId: string; invoiceNumber: string | null; company: string | null; amountCents: number; totalCents: number; paidCents: number }
+  | { kind: 'PAYMENT_UNMATCHED'; paymentId: string; amountCents: number; counterparty: string | null; communication: string | null }
+  | { kind: 'ERROR'; subject: string; message: string };
+
+/** A run of a nightly job, in the admin's job log. */
+export interface NightlyRun {
+  id: string;
+  job: NightlyJob;
+  /** The day that ended when it ran. */
+  day: string;
+  status: 'RUNNING' | 'OK' | 'FAILED';
+  actions: NightlyAction[];
+  error: string | null;
+  startedAt: string;
+  finishedAt: string | null;
+  /** Null when scheduled. */
+  startedBy: { id: string; firstName: string; lastName: string } | null;
 }

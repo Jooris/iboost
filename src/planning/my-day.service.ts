@@ -15,6 +15,7 @@ import { WorkflowError } from '../workflow/workflow-error.js';
 import { DayPlanClosed } from './day-plan-changed.event.js';
 import { DayPlansService } from './day-plans.service.js';
 import { PlanEditsService } from './plan-edits.service.js';
+import { allowsDate, restrictionWindows } from './solver/restriction.js';
 import type { AddBreak, CloseDay, OwnDayMove } from './planning.schemas.js';
 import { addDays } from './zoned-time.js';
 
@@ -97,6 +98,7 @@ export class MyDayService {
         postalCode: projects.postalCode,
         city: projects.city,
         location: projects.location,
+        planningRestriction: projects.planningRestriction,
       })
       .from(jobs)
       .innerJoin(jobStatuses, eq(jobStatuses.id, jobs.statusId))
@@ -113,7 +115,8 @@ export class MyDayService {
       .orderBy(asc(jobs.deadline));
 
     const byProject = new Map<string, typeof rows>();
-    for (const r of rows) byProject.set(r.projectId, [...(byProject.get(r.projectId) ?? []), r]);
+    // Projects that don't allow work on this day aren't offered: an installer can't go against that.
+    for (const r of rows.filter((r) => allowsDate(restrictionWindows(r.planningRestriction), plan.date))) byProject.set(r.projectId, [...(byProject.get(r.projectId) ?? []), r]);
     const soon = addDays(plan.date, 1);
     const suggestions = [...byProject.values()].map((group) => {
       const at = toLatLng(group[0].location)!;
@@ -126,6 +129,7 @@ export class MyDayService {
         projectId: group[0].projectId,
         address: { street, houseNumber, box, postalCode, city },
         location: at,
+        planningRestriction: group[0].planningRestriction,
         distanceKm: Math.round(km * 10) / 10,
         deadline,
         urgencyRank: rank,
@@ -197,11 +201,19 @@ export class MyDayService {
     const plan = await this.editable(actor, planId, true);
     const { timeZone } = await this.settings.workCalendar();
     if (actor.role === 'INSTALLER' && plan.date > localDate(new Date(), timeZone)) throw new WorkflowError('A day can be closed from that day on');
-    const note = input.note?.trim() || null;
+    const { returnedJobIds, reviewDate } = await this.closeAs(actor, plan.id, input.note?.trim() || null);
+    return { ...(await this.dayPlans.get(actor, plan.id)), returnedJobIds, reviewDate };
+  }
 
-    const openJobIds = await this.db.transaction(async (tx) => {
-      const [locked] = await tx.select().from(dayPlans).where(eq(dayPlans.id, plan.id)).for('update');
-      if (locked.status === 'DONE' || locked.status === 'DRAFT') throw new WorkflowError('Only a published day can be closed');
+  /**
+   * Closes a published day as `actor`, or as the nightly job (null) when the installer didn't:
+   * work not done goes back to be planned. No checks on who may; close() makes those.
+   */
+  async closeAs(actor: Actor | null, planId: string, note: string | null): Promise<{ installerId: string; date: string; returnedJobIds: string[]; reviewDate: string }> {
+    const { plan, openJobIds } = await this.db.transaction(async (tx) => {
+      const [plan] = await tx.select().from(dayPlans).where(eq(dayPlans.id, planId)).for('update');
+      if (!plan) throw new NotFoundException('Day plan not found');
+      if (plan.status === 'DONE' || plan.status === 'DRAFT') throw new WorkflowError('Only a published day can be closed');
       const planJobs = await tx
         .select({ id: jobs.id, phase: jobStatuses.phase, routeStopId: routeStops.id, projectId: routeStops.projectId })
         .from(routeStopJobs)
@@ -232,17 +244,20 @@ export class MyDayService {
             projectId: g[0].projectId,
             jobIds: g.map((j) => j.id),
             note,
-            createdById: actor.id,
+            createdById: actor?.id ?? null,
           })),
         );
       }
-      await tx.update(dayPlans).set({ status: 'DONE', closedAt: sql`now()`, closedById: actor.id }).where(eq(dayPlans.id, plan.id));
-      return open.map((j) => j.id);
+      await tx
+        .update(dayPlans)
+        .set({ status: 'DONE', closedAt: sql`now()`, closedById: actor?.id ?? null })
+        .where(eq(dayPlans.id, plan.id));
+      return { plan, openJobIds: open.map((j) => j.id) };
     });
 
     const reviewDate = await this.reviewDateAfter(plan.installerId, plan.date);
-    this.events.emit(DayPlanClosed.event, new DayPlanClosed(plan.id, plan.installerId, plan.date, openJobIds, reviewDate, actor.id));
-    return { ...(await this.dayPlans.get(actor, plan.id)), returnedJobIds: openJobIds, reviewDate };
+    this.events.emit(DayPlanClosed.event, new DayPlanClosed(plan.id, plan.installerId, plan.date, openJobIds, reviewDate, actor?.id ?? null));
+    return { installerId: plan.installerId, date: plan.date, returnedJobIds: openJobIds, reviewDate };
   }
 
   /** The installer's next day plan after `date`, or else their next working day: the plan to review. */

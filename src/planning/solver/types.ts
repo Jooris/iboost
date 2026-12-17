@@ -1,3 +1,5 @@
+import type { RestrictionWindow } from './restriction.js';
+
 /** Quantity per item id. */
 export type Quantities = Record<string, number>;
 
@@ -42,6 +44,11 @@ export interface SolverJob {
   dependsOn?: string;
   /** First day it may be planned (e.g. the day after a dependency planned elsewhere). */
   earliestDate?: string;
+  /**
+   * When the job may be done (its project's planning restriction): the whole visit within one
+   * of these windows, on one of their weekdays. Undefined: any day the installer works, any time.
+   */
+  restriction?: RestrictionWindow[];
   /** Materials to bring (taken from the van). */
   out: Quantities;
   /** Materials brought back (put in the van). */
@@ -111,7 +118,9 @@ export type UnplannedReason =
   /** Not enough working time in the period for it (other work went first). */
   | 'NO_TIME'
   /** The job it depends on isn't planned. */
-  | 'DEPENDENCY';
+  | 'DEPENDENCY'
+  /** Its project's planning restriction allows none of the days of the period. */
+  | 'RESTRICTION';
 
 export interface SolverResult {
   routes: PlannedRoute[];

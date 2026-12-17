@@ -1,6 +1,35 @@
 import { z } from 'zod';
 import { latLngSchema as pointSchema } from '../common/geo.js';
 import { addressSchema } from '../companies/companies.schemas.js';
+import { clockTime } from '../settings/setting-definitions.js';
+
+/**
+ * When work at the project may be done: the whole visit within one of the rules. Null or no
+ * rules: any time. E.g. mornings on weekdays: [{ weekdays: [1,2,3,4,5], from: null, to: '12:00' }].
+ */
+export const planningRestrictionSchema = z
+  .array(
+    z
+      .strictObject({
+        /** ISO weekdays, 1 = Monday … 7 = Sunday. */
+        weekdays: z
+          .array(z.int().min(1).max(7))
+          .min(1)
+          .transform((days) => [...new Set(days)].sort((a, b) => a - b)),
+        /** HH:MM; null = from the start of the day. */
+        from: clockTime.nullable(),
+        /** HH:MM; null = until the end of the day. */
+        to: clockTime.nullable(),
+      })
+      .refine((r) => !r.from || !r.to || r.from < r.to, { path: ['to'], message: 'Must be after the start' }),
+  )
+  .max(14)
+  .nullable()
+  .transform((rules) => (rules && rules.length > 0 ? rules : null));
+export type PlanningRestrictionInput = z.infer<typeof planningRestrictionSchema>;
+
+export const setPlanningRestrictionSchema = z.strictObject({ planningRestriction: planningRestrictionSchema });
+export type SetPlanningRestriction = z.infer<typeof setPlanningRestrictionSchema>;
 
 export const createProjectSchema = z.strictObject({
   ...addressSchema.shape,
@@ -15,6 +44,7 @@ export const createProjectSchema = z.strictObject({
   /** Defaults to the configured default urgency. */
   urgencyId: z.uuid().optional(),
   accessNotes: z.string().trim().max(2000).nullable().optional(),
+  planningRestriction: planningRestrictionSchema.optional(),
 });
 export type CreateProject = z.infer<typeof createProjectSchema>;
 

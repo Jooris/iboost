@@ -25,6 +25,7 @@ import { SettingsService } from '../settings/settings.service.js';
 import { localDate, type WorkCalendar } from '../workflow/working-days.js';
 import type { PlanningRun } from './planning.schemas.js';
 import { writeRoute } from './route-writer.js';
+import { restrictionWindows } from './solver/restriction.js';
 import { solve } from './solver/solver.js';
 import type { ItemSize, Quantities, SolverInput, SolverInstaller, SolverJob, SolverResult, TimeWindow } from './solver/types.js';
 import { OsrmTravelTimes, TravelTimes } from './travel/travel-times.js';
@@ -160,6 +161,7 @@ export class PlanningService {
         dependsOn: jobs.dependsOnJobId,
         rank: urgencies.rank,
         location: projects.location,
+        restriction: projects.planningRestriction,
       })
       .from(jobs)
       .innerJoin(jobStatuses, and(eq(jobStatuses.id, jobs.statusId), eq(jobStatuses.phase, 'REQUESTED')))
@@ -261,6 +263,8 @@ export class PlanningService {
         out: quantities('OUT'),
         in: quantities('IN'),
       };
+      const restriction = restrictionWindows(j.restriction);
+      if (restriction) job.restriction = restriction;
       if (j.dependsOn && plannableIds.has(j.dependsOn)) job.dependsOn = j.dependsOn;
       else if (j.dependsOn && earliest.has(j.dependsOn)) {
         const date = earliest.get(j.dependsOn);

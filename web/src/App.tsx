@@ -36,6 +36,7 @@ const HolidaysAdmin = page(() => import('./pages/admin/ConfigAdmin'), 'HolidaysA
 const SettingsAdmin = page(() => import('./pages/admin/ConfigAdmin'), 'SettingsAdmin');
 const PricingAdmin = page(() => import('./pages/admin/InvoicingAdmin'), 'PricingAdmin');
 const InvoicingAdmin = page(() => import('./pages/admin/InvoicingAdmin'), 'InvoicingAdmin');
+const NightlyAdmin = page(() => import('./pages/admin/NightlyAdmin'), 'NightlyAdmin');
 const TestDataAdmin = page(() => import('./pages/admin/TestDataAdmin'), 'TestDataAdmin');
 
 const ADMIN_PAGES: [string, ComponentType][] = [
@@ -53,6 +54,7 @@ const ADMIN_PAGES: [string, ComponentType][] = [
   ['pricing', PricingAdmin],
   ['invoicing', InvoicingAdmin],
   ['settings', SettingsAdmin],
+  ['nightly', NightlyAdmin],
   ['test-data', TestDataAdmin], // TEMPORARY
 ];
 
