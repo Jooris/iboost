@@ -91,8 +91,11 @@ const page = (
   </SignedIn>
 );
 
-function backend(person: typeof agent | typeof planner = agent, p: typeof project = project) {
+const billboard = { id: 'item1', sku: 'P1', name: 'Paneel te koop', immoCompanyId: 'c1', immoCompanyName: 'Immo', widthCm: 120, heightCm: 80, pictureUrl: '/api/billboards/item1/picture?v=1' };
+
+function backend(person: typeof agent | typeof planner = agent, p: typeof project = project, billboards: unknown[] = [billboard]) {
   return fakeApi({
+    'GET /api/billboards/matching': [200, billboards],
     'GET /api/auth/me': [200, person],
     'GET /api/config': [200, config],
     'GET /api/projects/p1': [200, p],
@@ -178,8 +181,20 @@ describe('project detail', () => {
     await vi.waitFor(() => expect(method).toHaveValue('m1'));
     expect(within(dialog).getByRole('option', { name: 'Paal in de grond (voorstel)' })).toBeInTheDocument();
     expect(within(dialog).getByText(/Voorstel op basis van/)).toBeInTheDocument();
+    // The only billboard that suits it is chosen, with its picture.
+    expect(await within(dialog).findByRole('img', { name: 'Foto van Paneel te koop' })).toHaveAttribute('src', billboard.pictureUrl);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Toevoegen en plaatsing aanvragen' }));
-    await vi.waitFor(() => expect(calls.find((c) => c.method === 'POST' && c.path === '/api/projects/p1/advertisements')?.body).toMatchObject({ typeId: 'at', methodId: 'm1' }));
+    await vi.waitFor(() => expect(calls.find((c) => c.method === 'POST' && c.path === '/api/projects/p1/advertisements')?.body).toMatchObject({ typeId: 'at', methodId: 'm1', billboardId: 'item1' }));
+    expect(calls.find((c) => c.path === '/api/billboards/matching')?.query).toEqual({ projectId: 'p1', advertisementTypeId: 'at' });
+  });
+
+  it('warns and does not save advertising without a billboard that suits it', async () => {
+    backend(agent, project, []);
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: /Reclame toevoegen/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Reclame toevoegen' });
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Er is geen werfbord');
+    expect(within(dialog).getByRole('button', { name: 'Toevoegen en plaatsing aanvragen' })).toBeDisabled();
   });
 
   it('requests a repair, removal and the sold sticker', async () => {

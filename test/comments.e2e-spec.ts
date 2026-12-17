@@ -29,7 +29,7 @@ describe('Comments: ImmoBoost talks about projects and jobs (e2e)', () => {
         .send({ street: 'Kerkstraat', houseNumber: '1', postalCode: '9000', city: 'Gent', location: { lat: 51, lng: 3.7 }, purposeId: ref('purposes', 'FOR_SALE'), realEstateTypeId: ref('real-estate-types', 'HOUSE') })
         .expect(201)
     ).body.id;
-    await t.http().post(`/api/projects/${projectId}/advertisements`).set('Cookie', agent).send({ typeId: ref('advertisement-types', 'BILLBOARD') }).expect(201);
+    await t.http().post(`/api/projects/${projectId}/advertisements`).set('Cookie', agent).send({ typeId: ref('advertisement-types', 'BILLBOARD'), billboardId: await t.billboard(company.id) }).expect(201);
     jobId = (await t.http().get(`/api/projects/${projectId}`).set('Cookie', agent)).body.jobs[0].id;
   }, 60_000);
   afterAll(() => t.close());

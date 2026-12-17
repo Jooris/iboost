@@ -176,6 +176,9 @@ export interface JobItemLine {
   direction: 'OUT' | 'IN';
   quantity: number;
   usedQuantity?: number | null;
+  isBillboard?: boolean;
+  /** A billboard's picture. */
+  pictureUrl?: string | null;
 }
 
 export interface JobDetail extends Job {
@@ -658,6 +661,38 @@ export type LogEntry =
       comment: string | null;
       createdAt: string;
     };
+
+/** A billboard: the board an advertisement puts on site, one customer's. Null criteria = generic. */
+export interface Billboard {
+  id: string;
+  sku: string;
+  name: string;
+  immoCompanyId: string;
+  immoCompanyName: string;
+  advertisementTypeId: string | null;
+  purposeId: string | null;
+  realEstateTypeId: string | null;
+  widthCm: number | null;
+  heightCm: number | null;
+  volumeLiters: number;
+  weightKg: number;
+  unitPriceCents: number | null;
+  active: boolean;
+  pictureUrl: string | null;
+}
+
+/** In the overview: with its stock and how many jobs use it (0 = it can be deleted). */
+export interface BillboardRow extends Billboard {
+  stock: { warehouse: number; vans: number; sites: number };
+  jobCount: number;
+}
+
+/** The billboards of a day plan: to bring (with what the van holds now), to bring back, and per job. */
+export interface DayBillboards {
+  bring: (Billboard & { quantity: number; inVan: number })[];
+  bringBack: (Billboard & { quantity: number; inVan: number })[];
+  jobs: Record<string, { direction: 'OUT' | 'IN'; quantity: number; billboard: Billboard }[]>;
+}
 
 /** The jobs run every night just after midnight. */
 export type NightlyJob = 'PUBLISH_PLANS' | 'RETURN_OPEN_WORK' | 'CHECK_PAYMENTS';

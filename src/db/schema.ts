@@ -382,11 +382,24 @@ export const items = pgTable(
     weightKg: doublePrecision('weight_kg').notNull().default(0),
     /** Price billed to the immo company when this item is used, in euro cents. Null = not billed. */
     unitPriceCents: integer('unit_price_cents'),
+    /**
+     * A billboard: the board an advertisement puts on site, always one immo company's, managed on
+     * its own admin screen. Its purpose, advertisement type and real-estate type say which
+     * advertisements it suits (null = any). Every new advertisement needs one.
+     */
+    isBillboard: boolean('is_billboard').notNull().default(false),
+    realEstateTypeId: uuid('real_estate_type_id').references(() => realEstateTypes.id),
+    /** The billboard's picture in file storage (private, served through the API). */
+    pictureKey: text('picture_key'),
+    pictureContentType: text('picture_content_type'),
     active: boolean().notNull().default(true),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index('items_immo_company_idx').on(t.immoCompanyId)],
+  (t) => [
+    index('items_immo_company_idx').on(t.immoCompanyId),
+    check('items_billboard_company', sql`not ${t.isBillboard} or (${t.immoCompanyId} is not null and ${t.kind} = 'MATERIAL')`),
+  ],
 );
 
 export const installationMethods = pgTable('installation_methods', {

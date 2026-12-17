@@ -1,8 +1,9 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, eq, inArray, isNull, or } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { IMMO_ROLES, type Actor } from '../auth/actor.js';
+import { matchCondition } from '../billboards/billboard-match.js';
 import { MethodsService } from '../catalog/methods.service.js';
 import type { Database } from '../db/database.js';
 import { advertisementTypes, groundTypes, immoCompanies, items, purposes, realEstateTypes, urgencies, users } from '../db/schema.js';
@@ -113,26 +114,30 @@ export class TestDataService {
       widthCm,
       heightCm,
     });
-    const products = await this.db
-      .select({ id: items.id })
-      .from(items)
-      .where(
-        and(
-          eq(items.active, true),
-          eq(items.kind, 'MATERIAL'),
-          eq(items.advertisementTypeId, typeId),
-          or(isNull(items.immoCompanyId), eq(items.immoCompanyId, immoCompanyId)),
-          or(isNull(items.purposeId), eq(items.purposeId, project.purposeId)),
-        ),
-      );
     return {
       typeId,
       groundTypeId,
       widthCm,
       heightCm,
       methodId: methods.length > 0 ? pick(methods).id : null,
-      productItemId: products.length > 0 ? pick(products).id : null,
+      billboardId: await this.billboard(typeId, project, immoCompanyId, [widthCm, heightCm]),
     };
+  }
+
+  /** A billboard that suits the advertisement; a generic test billboard of the company if it has none. */
+  private async billboard(typeId: string, project: { purposeId: string; realEstateTypeId: string }, immoCompanyId: string, [widthCm, heightCm]: [number, number]) {
+    const fits = await this.db
+      .select({ id: items.id })
+      .from(items)
+      .where(matchCondition({ immoCompanyId, advertisementTypeId: typeId, purposeId: project.purposeId, realEstateTypeId: project.realEstateTypeId }));
+    if (fits.length > 0) return pick(fits).id;
+    const sku = `${TEST_REFERENCE_PREFIX}BB-${immoCompanyId.slice(0, 8)}-${typeId.slice(0, 8)}`;
+    await this.db
+      .insert(items)
+      .values({ sku, name: 'Test billboard', kind: 'MATERIAL', isBillboard: true, immoCompanyId, advertisementTypeId: typeId, widthCm, heightCm })
+      .onConflictDoUpdate({ target: items.sku, set: { active: true } });
+    const [row] = await this.db.select({ id: items.id }).from(items).where(eq(items.sku, sku));
+    return row.id;
   }
 
   /** Active agents of active immo companies (of the one asked for, if any). */

@@ -935,6 +935,21 @@ td.minus { color: var(--danger); }
 .used-table tr.table-group th { padding-top: 0.6rem; }
 .event-deviation { color: var(--warning); }
 
+/* ---------------------------------------------------------------- billboards */
+.billboard-picture { display: inline-flex; align-items: center; justify-content: center; object-fit: cover; border-radius: var(--radius-sm); background: var(--surface-2); flex: none; }
+.billboard-picture.small { width: 3rem; height: 3rem; font-size: 1.5rem; }
+.billboard-picture.large { width: 100%; max-width: 18rem; aspect-ratio: 4 / 3; font-size: 3rem; }
+.billboards-table td { vertical-align: middle; }
+.billboards-table td.actions { white-space: nowrap; text-align: right; }
+.billboard-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.billboard-list li { display: flex; gap: 0.75rem; align-items: center; }
+.billboard-list li > div { display: flex; flex-direction: column; }
+.billboard-list li.short strong { color: var(--danger, #dc2626); }
+.van-billboards { margin-bottom: 1rem; }
+.van-billboards h3 { margin: 0.75rem 0 0.5rem; }
+.job-billboard { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.25rem; }
+td.num.negative { color: var(--danger, #dc2626); }
+
 /* Nightly jobs: one card per job, then the log. */
 .nightly-jobs { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
 .nightly-log td { vertical-align: top; }

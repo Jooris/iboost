@@ -75,8 +75,8 @@ describe('Planning restrictions of a project (e2e)', () => {
         })
         .expect(201);
       project[name] = res.body.id;
-      // A billboard without materials: no warehouse stops in these tests.
-      await t.http().post(`/api/projects/${res.body.id}/advertisements`).set('Cookie', agent).send({ typeId: ref('advertisement-types', 'BILLBOARD') }).expect(201);
+      // A billboard without installation materials.
+      await t.http().post(`/api/projects/${res.body.id}/advertisements`).set('Cookie', agent).send({ typeId: ref('advertisement-types', 'BILLBOARD'), billboardId: await t.billboard(res.body.immoCompanyId) }).expect(201);
       job[name] = (await t.http().get(`/api/projects/${res.body.id}`).set('Cookie', agent)).body.jobs[0].id as string;
     };
     // Set when the project is requested: Wednesday afternoons only.
@@ -84,6 +84,11 @@ describe('Planning restrictions of a project (e2e)', () => {
     await jobAt('morning', 51.03);
     await jobAt('free', 51.035);
     await t.db.update(s.jobs).set({ deadline: friday, estimatedMinutes: 30 }).where(inArray(s.jobs.id, Object.values(job)));
+    // The billboards are in the van already: no warehouse stops either.
+    const [van] = await t.db.select().from(s.vans).where(eq(s.vans.installerId, annId));
+    const [vanLocation] = await t.db.insert(s.stockLocations).values({ type: 'VAN', vanId: van.id }).onConflictDoNothing().returning();
+    const locationId = vanLocation?.id ?? (await t.db.select().from(s.stockLocations).where(eq(s.stockLocations.vanId, van.id)))[0].id;
+    await t.db.insert(s.stockLevels).values({ locationId, itemId: await t.billboard(company.id), quantity: 10 });
   }, 60_000);
   afterAll(() => t.close());
 

@@ -58,7 +58,7 @@ describe('Nightly jobs and their log (e2e)', () => {
         .set('Cookie', agent)
         .send({ street: 'Kerkstraat', houseNumber: String(lat), postalCode: '9000', city: 'Gent', location: { lat, lng: 3.7 }, purposeId: ref('purposes', 'FOR_SALE'), realEstateTypeId: ref('real-estate-types', 'HOUSE') })
         .expect(201);
-      await t.http().post(`/api/projects/${project.body.id}/advertisements`).set('Cookie', agent).send({ typeId: ref('advertisement-types', 'BILLBOARD') }).expect(201);
+      await t.http().post(`/api/projects/${project.body.id}/advertisements`).set('Cookie', agent).send({ typeId: ref('advertisement-types', 'BILLBOARD'), billboardId: await t.billboard(project.body.immoCompanyId) }).expect(201);
       return (await t.http().get(`/api/projects/${project.body.id}`).set('Cookie', agent)).body.jobs[0].id as string;
     };
     job.yesterday = await jobAt(51.04);

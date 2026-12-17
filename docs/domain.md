@@ -85,6 +85,30 @@ sold/rented sticker.
 What the immo company sees per advertisement is its state **plus the status of its open job**,
 e.g. "Repair – planned".
 
+### Billboard
+The board an advertisement puts on site. **Every new advertisement needs one**: it becomes the
+advertisement's product, so the installation brings it and the removal brings it back.
+
+A billboard always belongs to one immo company (the customer). It may be specific to an
+advertisement type (billboard, banner…), a purpose (for sale, for rent…) and a real-estate type
+(house, apartment…), or generic (empty) in any of them. It has a size (standard sizes or a custom
+one), a picture, and is active or inactive. When an agent adds an advertisement, they pick one of
+the **active** billboards of their company that suit the advertisement's type, its purpose and the
+project's real-estate type (`GET /billboards/matching`); with none, the advertisement can't be
+saved (400 from the API, a warning and a disabled button in the app).
+
+A billboard is a catalog item with `is_billboard` set (plus `real_estate_type_id` and its picture),
+so stock, van loads, the planner and job materials treat it like any other material. Admins manage
+billboards on their own screen (`/billboards`), not under items: an overview (active ones by
+default; filters on customer, type, purpose and real-estate type) with their stock in warehouses,
+vans and on site, create (picture asked), edit, and stock changes (new boards into a warehouse, a
+move or write-off, a count). A billboard can be **deleted only when no job, in any status, uses
+it** (its stock and stock history go with it); one in use can only be made inactive (409).
+
+The installer's **My day** lists the billboards to have in the van for the day's jobs, with what
+the van holds now and what is still to load, and the ones coming back from removals
+(`GET /day-plans/:id/billboards`); each job shows its billboard's picture, on the day and on the job.
+
 ### Installation method
 How an advertisement is mounted: the advertisement type it is for, the grounds and real-estate
 types it suits, maximum size, durations (install, remove, service), its bill of materials

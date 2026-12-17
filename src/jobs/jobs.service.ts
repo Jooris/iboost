@@ -126,6 +126,9 @@ export class JobsService {
           quantity: jobItems.quantity,
           /** Confirmed by the installer when finishing; null = not confirmed. */
           usedQuantity: jobItems.usedQuantity,
+          isBillboard: items.isBillboard,
+          pictureKey: items.pictureKey,
+          updatedAt: items.updatedAt,
         })
         .from(jobItems)
         .innerJoin(items, eq(items.id, jobItems.itemId))
@@ -167,7 +170,12 @@ export class JobsService {
     const contacts = await contactsFor(this.db, actor, { projectId: job.projectId, jobIds: [id], focus: 'job' });
     return {
       ...present(job),
-      items: lines,
+      // A billboard's picture, so the installer sees which board it is.
+      items: lines.map(({ isBillboard, pictureKey, updatedAt, ...l }) => ({
+        ...l,
+        isBillboard,
+        pictureUrl: pictureKey ? `/api/billboards/${l.itemId}/picture?v=${updatedAt.getTime()}` : null,
+      })),
       photos: photos.map((p) => ({ ...withLatLng(p), url: `/api/jobs/${id}/photos/${p.id}` })),
       history,
       /** What the job costs the immo company excl. VAT; null for installers. */

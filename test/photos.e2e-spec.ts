@@ -44,7 +44,7 @@ describe('Job photos (e2e)', () => {
       .set('Cookie', agent)
       .send({ street: 'Kerkstraat', houseNumber: '1', postalCode: '9000', city: 'Gent', purposeId: ref('purposes', 'FOR_SALE'), realEstateTypeId: ref('real-estate-types', 'HOUSE') })
       .expect(201);
-    await t.http().post(`/api/projects/${project.body.id}/advertisements`).set('Cookie', agent).send({ typeId: ref('advertisement-types', 'BILLBOARD') }).expect(201);
+    await t.http().post(`/api/projects/${project.body.id}/advertisements`).set('Cookie', agent).send({ typeId: ref('advertisement-types', 'BILLBOARD'), billboardId: await t.billboard(project.body.immoCompanyId) }).expect(201);
     jobId = (await t.http().get(`/api/projects/${project.body.id}`).set('Cookie', agent)).body.jobs[0].id;
     await t.http().post(`/api/jobs/${jobId}/status`).set('Cookie', planner).send({ toStatusId: status('PLANNED') }).expect(200);
     await t.db.update(s.jobs).set({ assignedInstallerId: installerId }).where(eq(s.jobs.id, jobId));

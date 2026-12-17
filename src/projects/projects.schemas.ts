@@ -83,7 +83,11 @@ export type ListProjects = z.infer<typeof listProjectsSchema>;
 
 export const addAdvertisementSchema = z.strictObject({
   typeId: z.uuid(),
-  productItemId: z.uuid().nullable().optional(),
+  /**
+   * The billboard to put on site (it becomes the advertisement's product): an active billboard of
+   * the project's company that suits the type, the purpose and the project's real-estate type.
+   */
+  billboardId: z.uuid(),
   methodId: z.uuid().nullable().optional(),
   groundTypeId: z.uuid().nullable().optional(),
   widthCm: z.int().min(1).max(10_000).nullable().optional(),

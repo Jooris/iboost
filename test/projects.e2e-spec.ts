@@ -59,7 +59,7 @@ describe('Projects, advertisements and jobs (e2e)', () => {
     // A small catalog: company A's panel and sticker, generic concrete, a drill; one billboard method.
     const item = async (values: Partial<typeof s.items.$inferInsert> & { sku: string; kind: 'MATERIAL' | 'TOOL' }) =>
       (await t.db.insert(s.items).values({ name: values.sku, ...values }).returning())[0].id;
-    panelId = await item({ sku: 'A-PANEL-SALE', kind: 'MATERIAL', immoCompanyId: a.id, volumeLiters: 40 });
+    panelId = await item({ sku: 'A-PANEL-SALE', kind: 'MATERIAL', isBillboard: true, immoCompanyId: a.id, volumeLiters: 40 });
     stickerId = await item({ sku: 'A-STICKER-SOLD-NL', kind: 'MATERIAL', immoCompanyId: a.id, isSignedSticker: true, purposeId: ref('purposes', 'FOR_SALE'), locale: 'nl' });
     concreteId = await item({ sku: 'CONCRETE-BLOCK', kind: 'MATERIAL', weightKg: 25 });
     drillId = await item({ sku: 'DRILL', kind: 'TOOL' });
@@ -120,7 +120,7 @@ describe('Projects, advertisements and jobs (e2e)', () => {
       .http()
       .post(`/api/projects/${projectId}/advertisements`)
       .set('Cookie', agentA)
-      .send({ typeId: ref('advertisement-types', 'BILLBOARD'), productItemId: panelId, methodId })
+      .send({ typeId: ref('advertisement-types', 'BILLBOARD'), billboardId: panelId, methodId })
       .expect(201);
     adId = res.body.advertisements[0].id;
     expect(res.body.advertisements[0]).toMatchObject({ stateId: ref('advertisement-states', 'REQUESTED'), urgencyId: ref('urgencies', 'NORMAL') });
@@ -133,14 +133,14 @@ describe('Projects, advertisements and jobs (e2e)', () => {
     expect(lines).toEqual(['OUT 1 A-PANEL-SALE', 'OUT 1 DRILL', 'OUT 2 CONCRETE-BLOCK']);
   });
 
-  it("refuses another company's product", async () => {
+  it("refuses another company's billboard", async () => {
     const [b] = await t.db.select().from(s.immoCompanies).where(eq(s.immoCompanies.name, 'Immo B'));
-    const [bPanel] = await t.db.insert(s.items).values({ sku: 'B-PANEL', name: 'B panel', kind: 'MATERIAL', immoCompanyId: b.id }).returning();
+    const [bPanel] = await t.db.insert(s.items).values({ sku: 'B-PANEL', name: 'B panel', kind: 'MATERIAL', isBillboard: true, immoCompanyId: b.id }).returning();
     await t
       .http()
       .post(`/api/projects/${projectId}/advertisements`)
       .set('Cookie', agentA)
-      .send({ typeId: ref('advertisement-types', 'BILLBOARD'), productItemId: bPanel.id })
+      .send({ typeId: ref('advertisement-types', 'BILLBOARD'), billboardId: bPanel.id })
       .expect(400);
   });
 

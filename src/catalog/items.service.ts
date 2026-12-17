@@ -19,6 +19,7 @@ export class ItemsService {
       f.advertisementTypeId ? eq(items.advertisementTypeId, f.advertisementTypeId) : undefined,
       f.categoryId ? eq(items.categoryId, f.categoryId) : undefined,
       f.active !== undefined ? eq(items.active, f.active) : undefined,
+      f.billboard !== undefined ? eq(items.isBillboard, f.billboard) : undefined,
       like ? or(ilike(items.sku, like), ilike(items.name, like)) : undefined,
     ];
     return this.db.select().from(items).where(and(...conditions)).orderBy(asc(items.sku));
