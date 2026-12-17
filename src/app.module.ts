@@ -21,6 +21,7 @@ import { mailModule } from './mail.config.js';
 import { storageModule } from './storage.config.js';
 import { InvoicingModule } from './invoicing/invoicing.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
+import { NightlyModule } from './nightly/nightly.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { PhotosModule } from './photos/photos.module.js';
 import { PlanningModule } from './planning/planning.module.js';
@@ -78,6 +79,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     PricingModule,
     InvoicingModule,
     TransferModule,
+    NightlyModule,
     // TEMPORARY: test data generator, only active with TEST_DATA_ENABLED=true.
     TestDataModule,
     // Distributed tracing, auto-correlated logs, request/job metrics, error

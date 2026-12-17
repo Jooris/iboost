@@ -69,9 +69,19 @@ export class DayPlansService {
 
   /** Sends the plan to the installer. Jobs that were cancelled or changed meanwhile are left out. */
   async publish(actor: Actor, id: string) {
-    const plan = await this.db.transaction(async (tx) => {
+    await this.publishAs(actor, id);
+    return this.get(actor, id);
+  }
+
+  /**
+   * Publishes a draft as `actor`, or as the nightly job (null). Returns how many jobs it sends
+   * to the installer.
+   */
+  async publishAs(actor: Actor | null, id: string): Promise<{ installerId: string; date: string; jobs: number }> {
+    const { plan, published } = await this.db.transaction(async (tx) => {
       const plan = await this.lock(tx, id, 'DRAFT', 'Only a draft can be published');
       const planned = await defaultJobStatusId(tx, 'PLANNED');
+      let published = 0;
       for (const job of await this.jobsOf(tx, id)) {
         if (job.phase !== 'REQUESTED') {
           await tx.delete(routeStopJobs).where(and(eq(routeStopJobs.jobId, job.id), eq(routeStopJobs.routeStopId, job.routeStopId)));
@@ -79,12 +89,13 @@ export class DayPlansService {
         }
         await this.jobStatus.changeStatusIn(tx, actor, { jobId: job.id, toStatusId: planned });
         await tx.update(jobs).set({ assignedInstallerId: plan.installerId, plannedDate: plan.date }).where(eq(jobs.id, job.id));
+        published++;
       }
       await tx.update(dayPlans).set({ status: 'PUBLISHED' }).where(eq(dayPlans.id, id));
-      return plan;
+      return { plan, published };
     });
-    this.events.emit(DayPlanPublished.event, new DayPlanPublished(id, plan.installerId, plan.date, actor.id));
-    return this.get(actor, id);
+    this.events.emit(DayPlanPublished.event, new DayPlanPublished(id, plan.installerId, plan.date, actor?.id ?? null));
+    return { installerId: plan.installerId, date: plan.date, jobs: published };
   }
 
   /** Takes a published plan back to draft, before any of its work has started. */

@@ -640,3 +640,32 @@ export type LogEntry =
       comment: string | null;
       createdAt: string;
     };
+
+/** The jobs run every night just after midnight. */
+export type NightlyJob = 'PUBLISH_PLANS' | 'RETURN_OPEN_WORK' | 'CHECK_PAYMENTS';
+
+/** One thing a nightly job did (or failed to do). */
+export type NightlyAction =
+  | { kind: 'PLAN_PUBLISHED'; dayPlanId: string; installer: string; date: string; jobs: number }
+  | { kind: 'DAY_CLOSED'; dayPlanId: string; installer: string; date: string; returnedJobs: number }
+  | { kind: 'STATEMENT_READ'; filename: string; matched: number; deviating: number; unmatched: number; duplicates: number }
+  | { kind: 'STATEMENT_FAILED'; filename: string; message: string }
+  | { kind: 'PAYMENT_OK'; paymentId: string; invoiceNumber: string | null; company: string | null; amountCents: number }
+  | { kind: 'PAYMENT_DEVIATING'; paymentId: string; invoiceNumber: string | null; company: string | null; amountCents: number; totalCents: number; paidCents: number }
+  | { kind: 'PAYMENT_UNMATCHED'; paymentId: string; amountCents: number; counterparty: string | null; communication: string | null }
+  | { kind: 'ERROR'; subject: string; message: string };
+
+/** A run of a nightly job, in the admin's job log. */
+export interface NightlyRun {
+  id: string;
+  job: NightlyJob;
+  /** The day that ended when it ran. */
+  day: string;
+  status: 'RUNNING' | 'OK' | 'FAILED';
+  actions: NightlyAction[];
+  error: string | null;
+  startedAt: string;
+  finishedAt: string | null;
+  /** Null when scheduled. */
+  startedBy: { id: string; firstName: string; lastName: string } | null;
+}

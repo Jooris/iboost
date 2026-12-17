@@ -13,6 +13,6 @@ import { PaymentsService } from './payments.service.js';
   imports: [JobsModule, PricingModule, SettingsModule],
   controllers: [InvoicingController, PaymentsController],
   providers: [InvoicingService, PaymentsService, InvoiceDocumentsService, CodaInboxService],
-  exports: [PaymentsService],
+  exports: [PaymentsService, CodaInboxService],
 })
 export class InvoicingModule {}

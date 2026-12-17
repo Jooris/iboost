@@ -41,7 +41,8 @@ export class DayPlanPublished {
     readonly dayPlanId: string,
     readonly installerId: string,
     readonly date: string,
-    readonly publishedById: string,
+    /** Null when the nightly job published it. */
+    readonly publishedById: string | null,
   ) {}
 }
 
@@ -60,6 +61,7 @@ export class DayPlanClosed {
     readonly openJobIds: readonly string[],
     /** The installer's next day plan (or next working day) the planner should review. */
     readonly reviewDate: string,
-    readonly closedById: string,
+    /** Null when the nightly job closed it. */
+    readonly closedById: string | null,
   ) {}
 }

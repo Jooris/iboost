@@ -422,3 +422,22 @@ cents; the VAT rate and payment term are settings (default 21 %, 30 days).
 
 Work the customer doesn't react to is approved automatically after 5 working days (see
 *Job*), so it doesn't hold up invoicing.
+
+## Nightly jobs
+
+Every night when the day is over (00:00 in the configured time zone) three jobs run by themselves,
+for the day that just ended:
+
+- **Publish concepts**: every draft day plan for the new day that the planner didn't publish is
+  published, as if the planner did it.
+- **Return open work**: every published day up to that day the installer didn't close is closed
+  for them: work not done goes back to be planned (as when the installer closes the day) and is
+  listed in the planner's planning changes.
+- **Check payments**: the CODA inbox is read, and every bank payment recorded since the previous
+  check is reported: paid for the invoice's amount, another amount (deviating), or no invoice
+  found. The hourly inbox pickup keeps running too.
+
+Each run is logged with what it did (`nightly_runs`), in the admin screen *Nightly jobs*, where an
+admin can also run a job at once. A scheduled job runs once per night (also with several app
+instances); after a restart it catches up until 06:00, later it waits for the next night. Changes
+it makes are recorded as made by the app (no person).
