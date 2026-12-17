@@ -845,6 +845,10 @@ td.minus { color: var(--danger); }
 .job-card.returned { background: var(--info-soft); border-left-color: var(--info); }
 .pill-returned { color: var(--info); background: var(--info-soft); font-weight: 600; }
 .pill-draft { color: var(--warning); background: var(--warning-soft); border: 1px dashed var(--warning-line); }
+.pill-restriction { color: var(--warning); background: var(--warning-soft); font-weight: 600; }
+.restriction-note { color: var(--warning); font-weight: 600; }
+.restriction-rule { border-top: 1px solid var(--line); padding-top: 0.75rem; }
+.restriction-rule:first-child { border-top: 0; padding-top: 0; }
 .pill-danger { color: var(--danger); background: var(--danger-soft); }
 
 /* A break in a day plan. */

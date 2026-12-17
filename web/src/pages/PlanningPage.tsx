@@ -15,6 +15,7 @@ import { WarningDialog } from '../components/PlanEdits';
 import { usePlanEdits, useWarningLines } from '../components/plan-edits';
 import { PlanLegend } from '../components/PlanLegend';
 import { PlanStops } from '../components/PlanStops';
+import { RestrictionNote } from '../components/PlanningRestriction';
 import { RouteMinimap } from '../components/RouteMinimap';
 import { StopPanel } from '../components/StopPanel';
 import { firstOpenPosition, jobsOf, jobStops, lateJobs, minuteOfDay, overrun, stones, stopLocked, timeWindow } from '../components/plan';
@@ -619,6 +620,7 @@ function ToPlan({
                     <span className="pill">{label(config.row('urgencies', j.urgencyId)?.label)}</span>
                     <span className="pill">⏱ {t('jobs.minutes', { n: j.estimatedMinutes })}</span>
                     {!j.location && <span className="pill pill-warning">{t('jobs.noLocation')}</span>}
+                    <RestrictionNote rules={j.planningRestriction} pill />
                     {j.draftDate && (
                       <span className="pill pill-draft" title={t('plan.inDraftHint')}>
                         📝 {t('plan.inDraft', { date: date(j.draftDate) })}

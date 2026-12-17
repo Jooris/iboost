@@ -10,6 +10,7 @@ import { CommentsLog } from '../components/CommentsLog';
 import { CallButtons } from '../components/Contacts';
 import { PriceTag } from '../components/JobPriceView';
 import { MapView } from '../components/MapView';
+import { ProjectRestriction } from '../components/PlanningRestriction';
 import { useProjectView } from '../components/project-view';
 import { AdList, ProjectHistory, ProjectMeta } from '../components/ProjectSummary';
 import { Button, Dialog, ErrorMessage, Field, Loading } from '../components/ui';
@@ -159,6 +160,7 @@ export function ProjectDetailPage() {
               <dd className="prewrap">{p.accessNotes}</dd>
             </dl>
           )}
+          <ProjectRestriction projectId={p.id} rules={p.planningRestriction} canEdit={(canRequest || user.role === 'PLANNER') && p.phase !== 'CLOSED'} />
         </div>
       </div>
 

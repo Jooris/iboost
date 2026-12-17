@@ -7,6 +7,7 @@ import { JobLink } from './DetailLink';
 import { effectClass, effectLabel, effectsOf, multiStripe, stopEffect } from './effects';
 import { navigationUrl } from './map';
 import { loadLine, minuteOfDay, stopLocked, timeWindow } from './plan';
+import { RestrictionNote } from './PlanningRestriction';
 import { StatusBadge } from './ui';
 
 /** Drives shorter than this are not drawn: they would be a sliver. */
@@ -182,6 +183,7 @@ export function PlanStops({ plan, start, end, scale = 1.3, flow, showNavigation,
                 </li>
               ))}
             </ul>
+            <RestrictionNote rules={stop.project?.planningRestriction} />
             {stop.project?.accessNotes && <p className="tl-sub prewrap">{stop.project.accessNotes}</p>}
             {navigate}
           </li>,

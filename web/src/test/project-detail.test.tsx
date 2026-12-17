@@ -121,6 +121,7 @@ function backend(person: typeof agent | typeof planner = agent, p: typeof projec
     'POST /api/advertisements/a1/removal': [200, {}],
     'POST /api/advertisements/a1/requests': [201, {}],
     'POST /api/projects/p1/sign': [200, {}],
+    'PUT /api/projects/p1/planning-restriction': [200, {}],
   });
 }
 
@@ -218,5 +219,33 @@ describe('project detail', () => {
     expect(screen.queryByRole('button', { name: /Laten weghalen/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Project afsluiten' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Wacht op jouw goedkeuring' })).toBeNull();
+  });
+
+  it('shows when the work may be done, and lets the planner restrict it to some days and the morning', async () => {
+    const calls = backend(planner);
+    render();
+    expect(await screen.findByText(/Elke werkdag, op elk uur/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Wijzigen' }));
+    const dialog = screen.getByRole('dialog', { name: 'Wanneer mag het werk gebeuren?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Alleen op bepaalde dagen of uren' }));
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'vrijdag' }));
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Wanneer' }), 'In de voormiddag (voor 12:00)');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Opslaan' }));
+    expect(calls.find((c) => c.method === 'PUT')).toMatchObject({
+      path: '/api/projects/p1/planning-restriction',
+      body: { planningRestriction: [{ weekdays: [1, 2, 3, 4], from: null, to: '12:00' }] },
+    });
+  });
+
+  it('describes a restriction in a few words', async () => {
+    backend(agent, {
+      ...project,
+      planningRestriction: [
+        { weekdays: [1, 2, 3, 4, 5], from: null, to: '12:00' },
+        { weekdays: [6], from: '09:00', to: '11:00' },
+      ],
+    } as typeof project);
+    render();
+    expect(await screen.findByText(/ma–vr voormiddag; za 09:00–11:00/)).toBeInTheDocument();
   });
 });

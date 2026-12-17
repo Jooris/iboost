@@ -73,6 +73,8 @@ export function useWarningLines(nameOf: (installerId: string) => string, jobName
         const excess = [w.excessLiters > 0 && `${Math.ceil(w.excessLiters)} l`, w.excessKg > 0 && `${Math.ceil(w.excessKg)} kg`].filter(Boolean).join(', ');
         return [t('plan.warning.VAN_OVER_CAPACITY', { name, excess })];
       }
+      case 'RESTRICTION':
+        return [t('plan.warning.RESTRICTION', { job: jobName(w.jobId) })];
       case 'DEADLINE':
         return [t('plan.warning.DEADLINE', { job: jobName(w.jobId), days: w.daysLate, deadline: short(w.deadline) })];
       default:
