@@ -36,7 +36,7 @@ describe('Price list and invoices (e2e)', () => {
       .http()
       .post(`/api/projects/${project.body.id}/advertisements`)
       .set('Cookie', cookie)
-      .send({ typeId: ref('advertisement-types', 'BILLBOARD') })
+      .send({ typeId: ref('advertisement-types', 'BILLBOARD'), billboardId: await t.billboard(project.body.immoCompanyId) })
       .expect(201);
     const job = res.body.jobs.find((j: { typeId: string }) => j.typeId === ref('job-types', 'INSTALL'));
     await t.db

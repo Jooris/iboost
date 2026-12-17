@@ -22,7 +22,8 @@ export function ItemsAdmin() {
   const [owner, setOwner] = useState<string | null>(null);
   const [editing, setEditing] = useState<CatalogItem | 'new' | null>(null);
   const companies = useQuery({ queryKey: ['companies'], queryFn: () => api.get<Company[]>('/immo-companies') });
-  const params = new URLSearchParams();
+  // Billboards have their own screen.
+  const params = new URLSearchParams({ billboard: 'false' });
   if (q.trim()) params.set('q', q.trim());
   if (kind) params.set('kind', kind);
   if (owner) params.set('immoCompanyId', owner);

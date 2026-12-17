@@ -38,6 +38,8 @@ export const listItemsSchema = z.strictObject({
   advertisementTypeId: z.uuid().optional(),
   categoryId: z.uuid().optional(),
   active: z.stringbool().optional(),
+  /** true: only billboards; false: everything but billboards (they have their own screen). */
+  billboard: z.stringbool().optional(),
   /** SKU or name. */
   q: z.string().trim().min(1).max(100).optional(),
 });

@@ -463,6 +463,10 @@ erDiagram
         float volume_liters
         float weight_kg
         integer unit_price_cents "optional"
+        boolean is_billboard
+        uuid real_estate_type_id FK "to real_estate_types, optional"
+        text picture_key "optional"
+        text picture_content_type "optional"
         boolean active
         timestamptz created_at
         timestamptz updated_at
@@ -510,7 +514,7 @@ erDiagram
 
 | Table | What it holds |
 | --- | --- |
-| `items` | Material (kept in stock) or tools. Generic, or branded for one immo company; volume and weight for loading vans. |
+| `items` | Material (kept in stock) or tools. Generic, or branded for one immo company; volume and weight for loading vans. A **billboard** (`is_billboard`) is always one company's material, with its picture and the advertisement type, purpose and real-estate type it suits (null = any); every new advertisement's product is one. |
 | `installation_methods` | How a type of advertising is installed: maximum size, minutes to install, remove and service. |
 | `method_items` | The method's bill of materials; `returned_on_removal` for what comes back to the van. |
 | `method_ground_types` | The grounds a method works on. |

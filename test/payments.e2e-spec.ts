@@ -35,7 +35,7 @@ describe('Invoice PDF, payments and reminders (e2e)', () => {
       .http()
       .post(`/api/projects/${project.body.id}/advertisements`)
       .set('Cookie', cookie)
-      .send({ typeId: ref('advertisement-types', 'BILLBOARD') })
+      .send({ typeId: ref('advertisement-types', 'BILLBOARD'), billboardId: await t.billboard(project.body.immoCompanyId) })
       .expect(201);
     const job = res.body.jobs.find((j: { typeId: string }) => j.typeId === ref('job-types', 'INSTALL'));
     await t.db.update(s.jobs).set({ statusId: ref('job-statuses', 'APPROVED'), plannedDate: day }).where(eq(s.jobs.id, job.id));

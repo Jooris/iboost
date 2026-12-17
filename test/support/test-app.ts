@@ -82,9 +82,24 @@ export async function createTestApp() {
     return sessionCookie(res.headers['set-cookie']);
   };
 
+  const billboards = new Map<string, string>();
+  /** A generic billboard of the company (made once): every new advertisement needs one. */
+  const billboard = async (immoCompanyId: string): Promise<string> => {
+    let id = billboards.get(immoCompanyId);
+    if (!id) {
+      [{ id }] = await db
+        .insert(s.items)
+        .values({ sku: `BB-${immoCompanyId}`, name: 'Billboard', kind: 'MATERIAL', isBillboard: true, immoCompanyId, widthCm: 120, heightCm: 80 })
+        .returning({ id: s.items.id });
+      billboards.set(immoCompanyId, id);
+    }
+    return id;
+  };
+
   return {
     app,
     db,
+    billboard,
     /** The photo storage, in memory. */
     photos,
     /** Bank statements: the CODA inbox, in memory. */

@@ -68,7 +68,7 @@ describe('My day: the installer changes and closes their own day (e2e)', () => {
         .send({ street: 'Kerkstraat', houseNumber: String(lat), postalCode: '9000', city: 'Gent', location: { lat, lng }, purposeId: ref('purposes', 'FOR_SALE'), realEstateTypeId: ref('real-estate-types', 'HOUSE') })
         .expect(201);
       // A billboard without materials: no warehouse stops in these tests.
-      await t.http().post(`/api/projects/${project.body.id}/advertisements`).set('Cookie', agent).send({ typeId: ref('advertisement-types', 'BILLBOARD') }).expect(201);
+      await t.http().post(`/api/projects/${project.body.id}/advertisements`).set('Cookie', agent).send({ typeId: ref('advertisement-types', 'BILLBOARD'), billboardId: await t.billboard(company.id) }).expect(201);
       return (await t.http().get(`/api/projects/${project.body.id}`).set('Cookie', agent)).body.jobs[0].id as string;
     };
     job.a = await jobAt(51.04);

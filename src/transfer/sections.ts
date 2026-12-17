@@ -1,4 +1,4 @@
-import { itemsSection, methodsSection, pricingSection } from './sections/catalog.sections.js';
+import { billboardsSection, itemsSection, methodsSection, pricingSection } from './sections/catalog.sections.js';
 import { holidaysSection, listsSection, settingsSection, transitionsSection } from './sections/config.sections.js';
 import { fleetSection, stockSection } from './sections/fleet.sections.js';
 import { companiesSection, schedulesSection, usersSection } from './sections/people.sections.js';
@@ -12,6 +12,7 @@ export const TRANSFER_SECTIONS = {
   stock: stockSection,
   fleet: fleetSection,
   items: itemsSection,
+  billboards: billboardsSection,
   methods: methodsSection,
   lists: listsSection,
   transitions: transitionsSection,

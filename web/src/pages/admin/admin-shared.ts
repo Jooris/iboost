@@ -10,6 +10,7 @@ export const ADMIN_SECTIONS: { path: string; key: MessageKey; roles: Role[]; tes
   { path: 'schedules', key: 'admin.schedules', roles: ['ADMIN', 'PLANNER'] },
   { path: 'stock', key: 'admin.stock', roles: ['ADMIN', 'PLANNER'] },
   { path: 'fleet', key: 'admin.fleet', roles: ['ADMIN'] },
+  { path: 'billboards', key: 'admin.billboards', roles: ['ADMIN'] },
   { path: 'items', key: 'admin.items', roles: ['ADMIN'] },
   { path: 'methods', key: 'admin.methods', roles: ['ADMIN'] },
   { path: 'lists', key: 'admin.lists', roles: ['ADMIN'] },

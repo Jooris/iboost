@@ -42,7 +42,7 @@ After an update that adds settings, run `npm run db:seed` again: it only adds wh
 
 ### Download and upload (JSON)
 
-Every admin maintenance screen (users, companies, working hours, stock, warehouses & vans, items,
+Every admin maintenance screen (users, companies, working hours, stock, warehouses & vans, billboards, items,
 installation methods, lists, status rules, public holidays, prices, settings) has a
 "Download & upload" card. The download is a JSON file (`GET /api/transfer/:screen`) whose rows refer
 to other data by code, SKU, e-mail, name or license plate, never by database id, so a file can move

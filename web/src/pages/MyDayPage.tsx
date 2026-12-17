@@ -3,13 +3,15 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../api/client';
 import { useConfig } from '../api/config';
-import type { DayPlan, DayPlanChangeNotice, DaySuggestion, PlanEditResult, PlanEditWarning, PlanStop } from '../api/types';
+import type { DayBillboards, DayPlan, DayPlanChangeNotice, DaySuggestion, PlanEditResult, PlanEditWarning, PlanStop } from '../api/types';
+import { BillboardPicture } from '../components/Billboard';
+import { sizeText } from '../components/billboard-size';
 import { DatePicker } from '../components/DatePicker';
 import { loadLine } from '../components/plan';
 import { changeLine, hasUnseenChanges, KEEP_FRESH, useUnseenPlans } from '../components/plan-changes';
 import { useWarningLines } from '../components/plan-edits';
 import { PushCard } from '../components/PushCard';
-import { Button, Dialog, Empty, ErrorMessage, Field, Loading, StatusBadge } from '../components/ui';
+import { Button, Card, Dialog, Empty, ErrorMessage, Field, Loading, StatusBadge } from '../components/ui';
 import { addDays, today } from '../dates';
 import { formatAddress } from '../format';
 import { useI18n } from '../i18n/i18n-context';
@@ -33,6 +35,14 @@ export function MyDayPage() {
   // The API already hides drafts from installers; this keeps a draft off the screen whatever happens.
   const plan = plans.data?.find((p) => p.status !== 'DRAFT');
   const jobCount = plan?.stops.reduce((n, s) => n + s.jobs.length, 0) ?? 0;
+  // The billboards the day needs, per job too; fetched again whenever the plan is.
+  const billboards = useQuery({
+    queryKey: ['day-plans', 'mine', day, 'billboards', plan?.id, plans.dataUpdatedAt],
+    queryFn: () => api.get<DayBillboards>(`/day-plans/${plan!.id}/billboards`),
+    enabled: !!plan,
+    // Keep showing the day's list while it refreshes; never another day's.
+    placeholderData: (previous, query) => (query?.queryKey[2] === day ? previous : undefined),
+  });
   const otherDays = useUnseenPlans(true).filter((p) => p.date !== day);
   const [editing, setEditing] = useState(false);
   // The installer changes their own published day from today on, and closes it from that day on.
@@ -87,7 +97,8 @@ export function MyDayPage() {
           </p>
           {plan.status === 'DONE' && <ClosedNotice plan={plan} />}
           {(editable || closable) && <DayToolbar plan={plan} editable={editable} closable={closable} editing={editing && editable} onEditing={setEditing} />}
-          <DayCards plan={plan} editing={editing && editable} />
+          <VanBillboards billboards={billboards.data} />
+          <DayCards plan={plan} editing={editing && editable} billboards={billboards.data} />
         </>
       )}
     </section>
@@ -341,7 +352,58 @@ function BreakDialog({ onPick, onClose }: { onPick: (minutes: number) => void; o
 }
 
 /** The stops as cards, in plan order, with the drives in between. Jobs are numbered 1, 2, 3… */
-function DayCards({ plan, editing = false }: { plan: DayPlan; editing?: boolean }) {
+/**
+ * The billboards to have in the van for the day's work, with what the van holds now, and the ones
+ * coming back from removals.
+ */
+function VanBillboards({ billboards }: { billboards: DayBillboards | undefined }) {
+  const { t } = useI18n();
+  if (!billboards || (billboards.bring.length === 0 && billboards.bringBack.length === 0)) return null;
+  const short = billboards.bring.filter((b) => b.inVan < b.quantity);
+  return (
+    <Card title={t('myDay.billboards.title')} className="van-billboards" aria-label={t('myDay.billboards.title')}>
+      {billboards.bring.length > 0 && (
+        <ul className="billboard-list">
+          {billboards.bring.map((b) => (
+            <li key={b.id} className={b.inVan < b.quantity ? 'short' : ''}>
+              <BillboardPicture billboard={b} />
+              <div>
+                <strong>
+                  {b.quantity}× {b.name}
+                </strong>
+                <span className="muted small">
+                  {[b.immoCompanyName, sizeText(b)].filter(Boolean).join(' · ')}
+                </span>
+                <span className="small">{t(b.inVan < b.quantity ? 'myDay.billboards.short' : 'myDay.billboards.inVan', { n: b.inVan, missing: b.quantity - b.inVan })}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {short.length > 0 && <p className="alert alert-warning small">⚠ {t('myDay.billboards.load')}</p>}
+      {billboards.bringBack.length > 0 && (
+        <>
+          <h3 className="small">{t('myDay.billboards.back')}</h3>
+          <ul className="billboard-list">
+            {billboards.bringBack.map((b) => (
+              <li key={b.id}>
+                <BillboardPicture billboard={b} />
+                <div>
+                  <strong>
+                    {b.quantity}× {b.name}
+                  </strong>
+                  <span className="muted small">{[b.immoCompanyName, sizeText(b)].filter(Boolean).join(' · ')}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Card>
+  );
+}
+
+function DayCards({ plan, editing = false, billboards }: { plan: DayPlan; editing?: boolean; billboards?: DayBillboards }) {
   const { t, label, time } = useI18n();
   const config = useConfig();
   const actions = useDayActions(plan);
@@ -482,6 +544,14 @@ function DayCards({ plan, editing = false }: { plan: DayPlan; editing?: boolean 
                     <strong>{type}</strong>
                     <span>{address}</span>
                     {stop.project?.immoCompany && <span className="muted small">{stop.project.immoCompany}</span>}
+                    {(billboards?.jobs[job.id] ?? []).map((l) => (
+                      <span key={`${l.billboard.id}-${l.direction}`} className="job-billboard">
+                        <BillboardPicture billboard={l.billboard} />
+                        <span className="small">
+                          {t(l.direction === 'OUT' ? 'myDay.billboards.place' : 'myDay.billboards.takeBack', { n: l.quantity, name: l.billboard.name })}
+                        </span>
+                      </span>
+                    ))}
                   </div>
                   <span className="day-chev" aria-hidden="true">
                     ›

@@ -9,6 +9,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { trustedOrigins } from './app.setup.js';
 import { AuthModule } from './auth/auth.module.js';
+import { BillboardsModule } from './billboards/billboards.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { CommentsModule } from './comments/comments.module.js';
 import { CompaniesModule } from './companies/companies.module.js';
@@ -70,6 +71,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     JobsModule,
     ProjectsModule,
     CatalogModule,
+    BillboardsModule,
     StockModule,
     PlanningModule,
     CommentsModule,

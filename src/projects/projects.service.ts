@@ -1,7 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, asc, desc, eq, gte, ilike, inArray, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, ilike, inArray, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import { IMMO_ROLES, isImmoUser, type Actor } from '../auth/actor.js';
+import { matchCondition } from '../billboards/billboard-match.js';
 import { toPoint, withLatLng } from '../common/geo.js';
 import { contactsFor } from '../contacts/contacts.js';
 import type { Database, Tx } from '../db/database.js';
@@ -208,15 +209,31 @@ export class ProjectsService {
     await this.db.transaction(async (tx) => {
       const state = await this.lockedState(tx, actor, projectId);
       const { urgencyId, job } = planAddAdvertisement(state.project, input.urgencyId);
-      await this.assertProductAndMethod(tx, state.project.immoCompanyId, input);
-      const [project] = await tx.select({ purposeId: projects.purposeId }).from(projects).where(eq(projects.id, projectId));
+      await this.assertMethod(tx, input);
+      const [project] = await tx
+        .select({ purposeId: projects.purposeId, realEstateTypeId: projects.realEstateTypeId })
+        .from(projects)
+        .where(eq(projects.id, projectId));
+      const purposeId = input.purposeId ?? project.purposeId;
+      const [billboard] = await tx
+        .select({ id: items.id })
+        .from(items)
+        .where(
+          and(
+            eq(items.id, input.billboardId),
+            matchCondition({ immoCompanyId: state.project.immoCompanyId, advertisementTypeId: input.typeId, purposeId, realEstateTypeId: project.realEstateTypeId }),
+          ),
+        );
+      if (!billboard) throw new BadRequestException('This billboard does not suit the advertisement');
+      const { billboardId, ...fields } = input;
 
       const [ad] = await tx
         .insert(advertisements)
         .values({
-          ...input,
+          ...fields,
+          productItemId: billboardId,
           projectId,
-          purposeId: input.purposeId ?? project.purposeId,
+          purposeId,
           urgencyId,
           stateId: await defaultAdvertisementStateId(tx, 'REQUESTED'),
           createdById: actor.id,
@@ -311,22 +328,8 @@ export class ProjectsService {
     if (!agent) throw new BadRequestException('The responsible agent must be an active user of the immo company');
   }
 
-  /** The product must be generic or the company's own; the method must fit the advertisement type. */
-  private async assertProductAndMethod(tx: Tx, immoCompanyId: string, input: AddAdvertisement): Promise<void> {
-    if (input.productItemId) {
-      const [item] = await tx
-        .select({ id: items.id })
-        .from(items)
-        .where(
-          and(
-            eq(items.id, input.productItemId),
-            eq(items.active, true),
-            eq(items.kind, 'MATERIAL'),
-            or(eq(items.immoCompanyId, immoCompanyId), isNull(items.immoCompanyId)),
-          ),
-        );
-      if (!item) throw new BadRequestException('Unknown product for this company');
-    }
+  /** The method must fit the advertisement type. */
+  private async assertMethod(tx: Tx, input: AddAdvertisement): Promise<void> {
     if (input.methodId) {
       const [method] = await tx
         .select({ id: installationMethods.id })

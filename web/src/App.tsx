@@ -27,6 +27,7 @@ const CompaniesAdmin = page(() => import('./pages/admin/CompaniesAdmin'), 'Compa
 const SchedulesAdmin = page(() => import('./pages/admin/SchedulesAdmin'), 'SchedulesAdmin');
 const StockAdmin = page(() => import('./pages/admin/StockAdmin'), 'StockAdmin');
 const FleetAdmin = page(() => import('./pages/admin/FleetAdmin'), 'FleetAdmin');
+const BillboardsAdmin = page(() => import('./pages/admin/BillboardsAdmin'), 'BillboardsAdmin');
 const ItemsAdmin = page(() => import('./pages/admin/CatalogAdmin'), 'ItemsAdmin');
 const MethodsAdmin = page(() => import('./pages/admin/CatalogAdmin'), 'MethodsAdmin');
 const ListsAdmin = page(() => import('./pages/admin/ConfigAdmin'), 'ListsAdmin');
@@ -43,6 +44,7 @@ const ADMIN_PAGES: [string, ComponentType][] = [
   ['schedules', SchedulesAdmin],
   ['stock', StockAdmin],
   ['fleet', FleetAdmin],
+  ['billboards', BillboardsAdmin],
   ['items', ItemsAdmin],
   ['methods', MethodsAdmin],
   ['lists', ListsAdmin],

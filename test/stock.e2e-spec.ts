@@ -45,6 +45,8 @@ describe('Catalog, fleet and stock (e2e)', () => {
     it('lets an admin add items', async () => {
       const add = (body: object) => t.http().post('/api/items').set('Cookie', admin).send(body).expect(201);
       panelId = (await add({ sku: 'A-PANEL', name: 'Immo A panel 120x80', kind: 'MATERIAL', immoCompanyId: companyId, volumeLiters: 30, weightKg: 4 })).body.id;
+      // The panel is the board advertisements put on site: a billboard.
+      await t.db.update(s.items).set({ isBillboard: true }).where(eq(s.items.id, panelId));
       blockId = (await add({ sku: 'BLOCK', name: 'Concrete block', kind: 'MATERIAL', volumeLiters: 10, weightKg: 25 })).body.id;
       drillId = (await add({ sku: 'DRILL', name: 'Drill', kind: 'TOOL' })).body.id;
       await t.http().post('/api/items').set('Cookie', planner).send({ sku: 'X', name: 'X', kind: 'TOOL' }).expect(403);
@@ -177,7 +179,7 @@ describe('Catalog, fleet and stock (e2e)', () => {
         .http()
         .post(`/api/projects/${projectId}/advertisements`)
         .set('Cookie', agent)
-        .send({ typeId: ref('advertisement-types', 'BILLBOARD'), productItemId: panelId, methodId, groundTypeId: ref('ground-types', 'PAVEMENT') })
+        .send({ typeId: ref('advertisement-types', 'BILLBOARD'), billboardId: panelId, methodId, groundTypeId: ref('ground-types', 'PAVEMENT') })
         .expect(201);
       const install = await lastJob();
 
@@ -254,7 +256,7 @@ describe('Catalog, fleet and stock (e2e)', () => {
         .http()
         .post(`/api/projects/${projectId}/advertisements`)
         .set('Cookie', agent)
-        .send({ typeId: ref('advertisement-types', 'BILLBOARD'), productItemId: panelId, methodId, groundTypeId: ref('ground-types', 'PAVEMENT') })
+        .send({ typeId: ref('advertisement-types', 'BILLBOARD'), billboardId: panelId, methodId, groundTypeId: ref('ground-types', 'PAVEMENT') })
         .expect(201);
     });
 

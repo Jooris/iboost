@@ -41,6 +41,7 @@ describe('Planning (e2e)', () => {
     // Catalog, a warehouse and one van (home base in Ghent).
     const add = async (body: object) => (await t.http().post('/api/items').set('Cookie', admin).send(body).expect(201)).body.id as string;
     const panel = await add({ sku: 'A-PANEL', name: 'Panel', kind: 'MATERIAL', immoCompanyId: company.id, volumeLiters: 30, weightKg: 4 });
+    await t.db.update(s.items).set({ isBillboard: true }).where(eq(s.items.id, panel));
     const block = await add({ sku: 'BLOCK', name: 'Concrete block', kind: 'MATERIAL', volumeLiters: 10, weightKg: 25 });
     const method = await t
       .http()
@@ -85,7 +86,7 @@ describe('Planning (e2e)', () => {
         .http()
         .post(`/api/projects/${projectId}/advertisements`)
         .set('Cookie', agent)
-        .send({ typeId: ref('advertisement-types', 'BILLBOARD'), productItemId: panel, methodId: method.body.id, groundTypeId: ref('ground-types', 'PAVEMENT') })
+        .send({ typeId: ref('advertisement-types', 'BILLBOARD'), billboardId: panel, methodId: method.body.id, groundTypeId: ref('ground-types', 'PAVEMENT') })
         .expect(201);
     const located = await project({ lat: 51.04, lng: 3.7 });
     await billboard(located);
@@ -237,6 +238,7 @@ describe('Changing plans by hand (e2e)', () => {
 
     const add = async (body: object) => (await t.http().post('/api/items').set('Cookie', adminCookie).send(body).expect(201)).body.id as string;
     const panel = await add({ sku: 'A-PANEL', name: 'Panel', kind: 'MATERIAL', immoCompanyId: company.id, volumeLiters: 30, weightKg: 4 });
+    await t.db.update(s.items).set({ isBillboard: true }).where(eq(s.items.id, panel));
     const block = await add({ sku: 'BLOCK', name: 'Concrete block', kind: 'MATERIAL', volumeLiters: 10, weightKg: 25 });
     const method = await t
       .http()
@@ -275,7 +277,7 @@ describe('Changing plans by hand (e2e)', () => {
         .http()
         .post(`/api/projects/${project.body.id}/advertisements`)
         .set('Cookie', agent)
-        .send({ typeId: ref('advertisement-types', 'BILLBOARD'), productItemId: panel, methodId: method.body.id, groundTypeId: ref('ground-types', 'PAVEMENT') })
+        .send({ typeId: ref('advertisement-types', 'BILLBOARD'), billboardId: panel, methodId: method.body.id, groundTypeId: ref('ground-types', 'PAVEMENT') })
         .expect(201);
       return (await t.http().get(`/api/projects/${project.body.id}`).set('Cookie', agent)).body.jobs[0].id as string;
     };

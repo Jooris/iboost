@@ -8,6 +8,7 @@ import { CallButtons } from './Contacts';
 import { ProjectLink } from './DetailLink';
 import { JobEventLog } from './JobEventLog';
 import { StatusBadge } from './ui';
+import { BillboardPicture } from './Billboard';
 import { deviations, formatQuantity } from './used-materials';
 
 type Photo = JobDetail['photos'][number];
@@ -73,7 +74,25 @@ export function JobMaterials({ job }: { job: JobDetail }) {
         </p>
       )}
       {job.items.length === 0 && <p className="muted">{t('job.toolsOnly')}</p>}
+      <JobBillboards job={job} />
     </div>
+  );
+}
+
+/** The pictures of the job's billboards, so the installer knows which board to take or fetch. */
+export function JobBillboards({ job }: { job: JobDetail }) {
+  const { t } = useI18n();
+  const boards = job.items.filter((i) => i.isBillboard && i.quantity > 0);
+  if (boards.length === 0) return null;
+  return (
+    <ul className="billboard-list">
+      {boards.map((b) => (
+        <li key={`${b.itemId}-${b.direction}`}>
+          <BillboardPicture billboard={{ name: b.name, pictureUrl: b.pictureUrl ?? null }} size="large" />
+          <span className="small">{t(b.direction === 'OUT' ? 'myDay.billboards.place' : 'myDay.billboards.takeBack', { n: b.quantity, name: b.name })}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

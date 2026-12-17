@@ -1,5 +1,6 @@
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
+import { createBillboardSchema } from '../../billboards/billboards.schemas.js';
 import { createItemSchema, createMethodSchema } from '../../catalog/catalog.schemas.js';
 import { installationMethods, items, methodGroundTypes, methodItems, methodRealEstateTypes, priceListEntries } from '../../db/schema.js';
 import { defineSection, ImportProblem } from '../transfer.types.js';
@@ -27,7 +28,8 @@ export const itemsSection = defineSection<ItemRow>({
   row: itemRow,
   key: (r) => r.sku,
   async export(db, refs) {
-    const rows = await db.select().from(items).orderBy(asc(items.sku));
+    // Billboards have their own screen and file.
+    const rows = await db.select().from(items).where(eq(items.isBillboard, false)).orderBy(asc(items.sku));
     return Promise.all(
       rows.map(async (i) => ({
         sku: i.sku,
@@ -58,7 +60,61 @@ export const itemsSection = defineSection<ItemRow>({
       advertisementTypeId: await refs.optionalId('advertisement-types', advertisementType),
     };
     if (existing) await tx.update(items).set(values).where(eq(items.sku, fields.sku));
-    else await tx.insert(items).values(values);
+    else {
+      const [billboard] = await tx.select({ id: items.id }).from(items).where(and(eq(items.sku, fields.sku), eq(items.isBillboard, true)));
+      if (billboard) throw new ImportProblem(`"${fields.sku}" is a billboard: change it in the billboards file`);
+      await tx.insert(items).values(values);
+    }
+  },
+});
+
+// ---------------------------------------------------------------- billboards (pictures are not in the file)
+
+const billboardRow = createBillboardSchema
+  .omit({ immoCompanyId: true, advertisementTypeId: true, purposeId: true, realEstateTypeId: true })
+  .extend({
+    company: name,
+    advertisementType: code.nullable().optional(),
+    purpose: code.nullable().optional(),
+    realEstateType: code.nullable().optional(),
+  });
+type BillboardRow = z.infer<typeof billboardRow>;
+
+export const billboardsSection = defineSection<BillboardRow>({
+  roles: ADMIN,
+  row: billboardRow,
+  key: (r) => r.sku,
+  async export(db, refs) {
+    const rows = await db.select().from(items).where(eq(items.isBillboard, true)).orderBy(asc(items.sku));
+    return Promise.all(
+      rows.map(async (b) => ({
+        sku: b.sku,
+        name: b.name,
+        company: await refs.key('companies', b.immoCompanyId!),
+        advertisementType: await refs.optionalKey('advertisement-types', b.advertisementTypeId),
+        purpose: await refs.optionalKey('purposes', b.purposeId),
+        realEstateType: await refs.optionalKey('real-estate-types', b.realEstateTypeId),
+        widthCm: b.widthCm ?? 1,
+        heightCm: b.heightCm ?? 1,
+        volumeLiters: b.volumeLiters,
+        weightKg: b.weightKg,
+        unitPriceCents: b.unitPriceCents,
+        active: b.active,
+      })),
+    );
+  },
+  async apply({ tx, refs }, { company, advertisementType, purpose, realEstateType, ...fields }, existing) {
+    const values = {
+      ...fields,
+      immoCompanyId: await refs.id('companies', company),
+      advertisementTypeId: await refs.optionalId('advertisement-types', advertisementType),
+      purposeId: await refs.optionalId('purposes', purpose),
+      realEstateTypeId: await refs.optionalId('real-estate-types', realEstateType),
+    };
+    const [item] = await tx.select({ isBillboard: items.isBillboard }).from(items).where(eq(items.sku, fields.sku));
+    if (item && !item.isBillboard) throw new ImportProblem(`"${fields.sku}" is an item, not a billboard`);
+    if (existing) await tx.update(items).set(values).where(eq(items.sku, fields.sku));
+    else await tx.insert(items).values({ ...values, kind: 'MATERIAL', isBillboard: true });
   },
 });
 

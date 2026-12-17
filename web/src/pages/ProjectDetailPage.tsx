@@ -3,9 +3,11 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../api/client';
 import { useConfig } from '../api/config';
-import type { Advertisement, InstallationMethod, Item, JobDetail, NextStatus, ProjectDetail, ProjectJob } from '../api/types';
+import type { Advertisement, Billboard, InstallationMethod, JobDetail, NextStatus, ProjectDetail, ProjectJob } from '../api/types';
 import { useUser } from '../auth/auth-context';
 import { isImmo, isOffice } from '../auth/roles';
+import { BillboardPicture } from '../components/Billboard';
+import { sizeText } from '../components/billboard-size';
 import { CommentsLog } from '../components/CommentsLog';
 import { CallButtons } from '../components/Contacts';
 import { PriceTag } from '../components/JobPriceView';
@@ -33,7 +35,7 @@ export function ProjectDetailPage() {
   const queryClient = useQueryClient();
   const project = useQuery({ queryKey: ['project', id], queryFn: () => api.get<ProjectDetail>(`/projects/${id}`) });
   const view = useProjectView(project.data);
-  const { items, jobPhase, beingRemoved, adPhase, adTitle, adTitleOf, onSite } = view;
+  const { jobPhase, beingRemoved, adPhase, adTitle, adTitleOf, onSite } = view;
   const [dialog, setDialog] = useState<DialogState>(null);
   const canRequest = isImmo(user.role) || user.role === 'ADMIN';
 
@@ -195,7 +197,7 @@ export function ProjectDetailPage() {
         </Dialog>
       )}
       {dialog && typeof dialog === 'object' && 'request' in dialog && <RequestDialog ad={dialog.request} title={adTitle(dialog.request)} onClose={() => setDialog(null)} onDone={refresh} />}
-      {dialog === 'add' && <AddAdvertisementDialog project={p} items={items.data ?? []} onClose={() => setDialog(null)} onDone={refresh} />}
+      {dialog === 'add' && <AddAdvertisementDialog project={p} onClose={() => setDialog(null)} onDone={refresh} />}
     </section>
   );
 }
@@ -358,7 +360,7 @@ function RequestDialog({ ad, title, onClose, onDone }: { ad: Advertisement; titl
  * A new advertisement, which requests its installation. The installation method is suggested from the
  * type, ground, size and type of property; the first match is picked until the customer chooses.
  */
-function AddAdvertisementDialog({ project, items, onClose, onDone }: { project: ProjectDetail; items: Item[]; onClose: () => void; onDone: () => void }) {
+function AddAdvertisementDialog({ project, onClose, onDone }: { project: ProjectDetail; onClose: () => void; onDone: () => void }) {
   const { t, label } = useI18n();
   const config = useConfig();
   const adTypes = config.list('advertisement-types');
@@ -368,13 +370,21 @@ function AddAdvertisementDialog({ project, items, onClose, onDone }: { project: 
   const [groundTypeId, setGroundTypeId] = useState('');
   const [widthCm, setWidth] = useState('');
   const [heightCm, setHeight] = useState('');
-  const [productItemId, setProduct] = useState('');
+  const [pickedBillboard, setBillboard] = useState('');
   /** null: not chosen yet, so the suggestion applies; '' lets ImmoBoost decide. */
   const [chosenMethod, setMethod] = useState<string | null>(null);
   const [urgencyId, setUrgencyId] = useState('');
   const [placementNotes, setNotes] = useState('');
 
-  const products = items.filter((i) => i.advertisementTypeId === typeId && (!i.purposeId || i.purposeId === project.purposeId));
+  // The customer's billboards that suit the type, the purpose and the type of property; the only one is picked by itself.
+  const billboards = useQuery({
+    queryKey: ['billboards', 'matching', project.id, typeId],
+    queryFn: () => api.get<Billboard[]>('/billboards/matching', { projectId: project.id, advertisementTypeId: typeId }),
+    enabled: !!typeId,
+  });
+  const fitting = billboards.data ?? [];
+  const billboard = fitting.find((b) => b.id === pickedBillboard) ?? (fitting.length === 1 ? fitting[0] : undefined);
+  const noBillboard = billboards.isSuccess && fitting.length === 0;
   const methods = useQuery({
     queryKey: ['methods', typeId, groundTypeId, project.realEstateTypeId, widthCm, heightCm],
     queryFn: () =>
@@ -397,7 +407,7 @@ function AddAdvertisementDialog({ project, items, onClose, onDone }: { project: 
         groundTypeId: groundTypeId || null,
         widthCm: widthCm ? Number(widthCm) : null,
         heightCm: heightCm ? Number(heightCm) : null,
-        productItemId: productItemId || null,
+        billboardId: billboard?.id,
         methodId: methodId || null,
         placementNotes: placementNotes || null,
         ...(urgencyId && { urgencyId }),
@@ -417,7 +427,7 @@ function AddAdvertisementDialog({ project, items, onClose, onDone }: { project: 
         }}
       >
         <Field label={t('ads.type')}>
-          <select value={typeId} onChange={(e) => (setTypeId(e.target.value), setProduct(''), setMethod(null))} required>
+          <select value={typeId} onChange={(e) => (setTypeId(e.target.value), setBillboard(''), setMethod(null))} required>
             {adTypes.map((r) => (
               <option key={r.id} value={r.id}>
                 {label(r.label)}
@@ -443,16 +453,25 @@ function AddAdvertisementDialog({ project, items, onClose, onDone }: { project: 
             <input type="number" min={1} inputMode="numeric" value={heightCm} onChange={(e) => (setHeight(e.target.value), setMethod(null))} className="narrow" />
           </Field>
         </div>
-        <Field label={t('ads.product')}>
-          <select value={productItemId} onChange={(e) => setProduct(e.target.value)}>
-            <option value="">{t('ads.productNone')}</option>
-            {products.map((i) => (
-              <option key={i.id} value={i.id}>
-                {i.name}
-              </option>
-            ))}
-          </select>
-        </Field>
+        {noBillboard ? (
+          <p className="alert alert-warning" role="alert">
+            ⚠ {t('ads.noBillboard')}
+          </p>
+        ) : (
+          <Field label={t('ads.billboard')}>
+            <select value={billboard?.id ?? ''} onChange={(e) => setBillboard(e.target.value)} required disabled={billboards.isPending}>
+              {fitting.length !== 1 && <option value="">{t('ads.billboardPick')}</option>}
+              {fitting.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                  {sizeText(b) && ` · ${sizeText(b)}`}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        <ErrorMessage error={billboards.error} />
+        {billboard && <BillboardPicture billboard={billboard} size="large" />}
         <Field label={t('ads.method')} hint={methodHint}>
           <select value={methodId} onChange={(e) => setMethod(e.target.value)}>
             <option value="">{t('ads.methodLater')}</option>
@@ -479,7 +498,7 @@ function AddAdvertisementDialog({ project, items, onClose, onDone }: { project: 
         <ErrorMessage error={add.error} />
         <div className="actions">
           <Button onClick={onClose}>{t('common.cancel')}</Button>
-          <Button type="submit" variant="primary" busy={add.isPending}>
+          <Button type="submit" variant="primary" busy={add.isPending} disabled={!billboard}>
             {t('ads.addAndRequest')}
           </Button>
         </div>

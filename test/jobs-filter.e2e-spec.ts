@@ -30,7 +30,7 @@ describe('Jobs list: filter on statuses (e2e)', () => {
     status = (code) => ref('job-statuses', code);
 
     // One project with a billboard: one install job, copied into a few statuses.
-    const [panel] = await t.db.insert(s.items).values({ sku: 'PANEL', name: 'Panel', kind: 'MATERIAL', immoCompanyId: company.id }).returning();
+    const [panel] = await t.db.insert(s.items).values({ sku: 'PANEL', name: 'Panel', kind: 'MATERIAL', isBillboard: true, immoCompanyId: company.id }).returning();
     const [method] = await t.db
       .insert(s.installationMethods)
       .values({ code: 'BLOCKS', label: { nl: 'Blokken', fr: 'Blocs', en: 'Blocks' }, advertisementTypeId: ref('advertisement-types', 'BILLBOARD'), installMinutes: 45, removeMinutes: 30, serviceMinutes: 20 })
@@ -47,7 +47,7 @@ describe('Jobs list: filter on statuses (e2e)', () => {
       .http()
       .post(`/api/projects/${project}/advertisements`)
       .set('Cookie', agent)
-      .send({ typeId: ref('advertisement-types', 'BILLBOARD'), productItemId: panel.id, methodId: method.id })
+      .send({ typeId: ref('advertisement-types', 'BILLBOARD'), billboardId: panel.id, methodId: method.id })
       .expect(201);
     const [job] = await t.db.select().from(s.jobs).where(eq(s.jobs.projectId, project));
     byStatus.REQUESTED = job.id;

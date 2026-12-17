@@ -15,6 +15,7 @@ const TRANSFER_ROLES = {
   stock: ['ADMIN', 'PLANNER'],
   fleet: ['ADMIN'],
   items: ['ADMIN'],
+  billboards: ['ADMIN'],
   methods: ['ADMIN'],
   lists: ['ADMIN'],
   transitions: ['ADMIN'],
