@@ -15,5 +15,6 @@ import { travelTimesProvider } from './travel/travel-times.js';
   imports: [JobsModule, SettingsModule],
   controllers: [PlanningController, InstallerScheduleController],
   providers: [PlanningService, DayPlansService, PlanEditsService, MyDayService, PlanningChangesService, InstallerScheduleService, PlanningPolicy, travelTimesProvider],
+  exports: [DayPlansService, MyDayService],
 })
 export class PlanningModule {}

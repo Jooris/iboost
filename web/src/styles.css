@@ -930,3 +930,8 @@ td.minus { color: var(--danger); }
 .used-table tr.deviates td { background: var(--warning-soft); color: var(--warning); font-weight: 600; }
 .used-table tr.table-group th { padding-top: 0.6rem; }
 .event-deviation { color: var(--warning); }
+
+/* Nightly jobs: one card per job, then the log. */
+.nightly-jobs { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+.nightly-log td { vertical-align: top; }
+.nightly-actions li { font-size: 0.9rem; padding: 0.1rem 0; }

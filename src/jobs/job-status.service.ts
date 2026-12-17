@@ -52,16 +52,20 @@ export class JobStatusService {
     return this.db.transaction((tx) => this.apply(tx, change, actor));
   }
 
-  /** As changeStatus, inside the caller's transaction (e.g. publishing a whole day plan). */
-  changeStatusIn(tx: Tx, actor: Actor, change: StatusChange): Promise<StatusChangeResult> {
+  /**
+   * As changeStatus, inside the caller's transaction (e.g. publishing a whole day plan). With no
+   * actor (a nightly job), the engine makes the change: no transition check.
+   */
+  changeStatusIn(tx: Tx, actor: Actor | null, change: StatusChange): Promise<StatusChangeResult> {
     return this.apply(tx, change, actor);
   }
 
   /**
    * A move the engine makes on someone's behalf, inside their transaction (e.g. issuing an invoice
-   * moves its jobs to Invoiced): no configured transition is needed, and the person is recorded.
+   * moves its jobs to Invoiced): no configured transition is needed, and the person is recorded
+   * (none for a nightly job).
    */
-  moveIn(tx: Tx, actor: Actor, change: StatusChange): Promise<StatusChangeResult> {
+  moveIn(tx: Tx, actor: Actor | null, change: StatusChange): Promise<StatusChangeResult> {
     return this.apply(tx, change, actor, false);
   }
 
