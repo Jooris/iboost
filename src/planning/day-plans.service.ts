@@ -191,6 +191,7 @@ export class DayPlansService {
         city: projects.city,
         location: projects.location,
         accessNotes: projects.accessNotes,
+        planningRestriction: projects.planningRestriction,
         immoCompany: immoCompanies.name,
         warehouseId: routeStops.warehouseId,
         breakId: routeStops.breakId,
@@ -280,9 +281,9 @@ export class DayPlansService {
       unseenChanges: unseenOf(plan.id),
       stops: stops
         .filter((s) => s.dayPlanId === plan.id)
-        .map(({ dayPlanId: _plan, location, warehouseLocation, street, houseNumber, box, postalCode, city, accessNotes, immoCompany, warehouseName, ...stop }) => ({
+        .map(({ dayPlanId: _plan, location, warehouseLocation, street, houseNumber, box, postalCode, city, accessNotes, planningRestriction, immoCompany, warehouseName, ...stop }) => ({
           ...stop,
-          project: stop.projectId ? { street, houseNumber, box, postalCode, city, accessNotes, immoCompany, location: toLatLng(location) } : null,
+          project: stop.projectId ? { street, houseNumber, box, postalCode, city, accessNotes, planningRestriction, immoCompany, location: toLatLng(location) } : null,
           warehouse: stop.warehouseId ? { name: warehouseName, location: toLatLng(warehouseLocation) } : null,
           jobs: stopJobs.filter((j) => j.routeStopId === stop.id).map(({ routeStopId: _stop, ...job }) => job),
           loads: loads.filter((l) => l.routeStopId === stop.id).map(({ routeStopId: _stop, ...load }) => load),

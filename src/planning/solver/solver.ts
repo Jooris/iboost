@@ -1,3 +1,4 @@
+import { allowsDate } from './restriction.js';
 import { daysBetween, fits, simulateDay, type DaySimulation } from './simulate-day.js';
 import type { PlannedRoute, Quantities, SolverInput, SolverInstaller, SolverJob, SolverResult, UnplannedReason } from './types.js';
 
@@ -15,10 +16,11 @@ export function solve(input: SolverInput): SolverResult {
   const ctx = new Context(input);
   const unplanned: SolverResult['unplanned'] = [];
 
-  // Jobs no van can carry, and the jobs that wait for them, can't be planned at all.
+  // Jobs no van can carry, or that may be done on none of the days, and the jobs that wait for them, can't be planned at all.
   const excluded = new Map<string, UnplannedReason>();
   for (const job of input.jobs) {
     if (!input.installers.some((i) => fits(job.out, i, input.items) && fits(job.in, i, input.items))) excluded.set(job.id, 'DOES_NOT_FIT');
+    else if (!input.days.some((d) => allowsDate(job.restriction, d))) excluded.set(job.id, 'RESTRICTION');
   }
   for (const job of input.jobs) {
     let dep = job.dependsOn;
@@ -170,6 +172,7 @@ class Context {
       for (const date of this.input.days) {
         if (!installer.availability[date]) continue;
         if (job.earliestDate && date < job.earliestDate) continue;
+        if (!allowsDate(job.restriction, date)) continue;
         if (depDate && depDate > date) continue;
         const k = key(installer.id, date);
         const route = state.routes.get(k)!;

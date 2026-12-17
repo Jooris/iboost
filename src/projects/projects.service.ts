@@ -34,6 +34,7 @@ import type {
   AddAdvertisement,
   CreateProject,
   ListProjects,
+  PlanningRestrictionInput,
   Removal,
   ServiceRequest,
   UpdateProject,
@@ -59,6 +60,7 @@ const projectColumns = {
   statusId: projects.statusId,
   phase: projectStatuses.phase,
   accessNotes: projects.accessNotes,
+  planningRestriction: projects.planningRestriction,
   signedAt: projects.signedAt,
   closeRequestedAt: projects.closeRequestedAt,
   closedAt: projects.closedAt,
@@ -199,6 +201,15 @@ export class ProjectsService {
         .update(projects)
         .set({ ...rest, ...(location !== undefined && { location: toPoint(location) }) })
         .where(eq(projects.id, id));
+    });
+    return this.get(actor, id);
+  }
+
+  /** When work at the project may be done; null: any time. */
+  async setPlanningRestriction(actor: Actor, id: string, rules: PlanningRestrictionInput) {
+    await this.db.transaction(async (tx) => {
+      await this.lockedState(tx, actor, id);
+      await tx.update(projects).set({ planningRestriction: rules }).where(eq(projects.id, id));
     });
     return this.get(actor, id);
   }

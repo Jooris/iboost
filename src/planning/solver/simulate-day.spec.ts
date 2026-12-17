@@ -75,4 +75,22 @@ describe('simulateDay', () => {
     expect(lenient.route).toEqual(strict.route);
     expect(lenient.issues).toEqual([]);
   });
+
+  it('waits for a restricted job to open, and refuses it when its window has passed unless lenient', () => {
+    const long = installer({ availability: { [DATE]: { start: 8 * H, end: 18 * H } } });
+    // Monday afternoon only: arrives at 08:01, works from 12:00.
+    const afternoon = job('a', 1, { restriction: [{ weekdays: [1], start: 12 * H, end: 24 * H }] });
+    const sim = simulate([afternoon], long, false)!;
+    expect(sim.route.stops[1].arrival).toBe(12 * H);
+    expect(sim.issues).toEqual([]);
+
+    // Mornings until 09:00: the second job can't finish in time.
+    const morning = { restriction: [{ weekdays: [1, 2, 3, 4, 5], start: 0, end: 9 * H }] };
+    const day = [job('a', 1, morning), job('b', 2, morning)];
+    expect(simulate(day, long, false)).toBeNull();
+    expect(simulate(day, long)!.issues).toEqual([{ code: 'RESTRICTION', jobId: 'b' }]);
+
+    // Not on Mondays at all.
+    expect(simulate([job('c', 3, { restriction: [{ weekdays: [2], start: 0, end: 24 * H }] })], long)!.issues).toEqual([{ code: 'RESTRICTION', jobId: 'c' }]);
+  });
 });

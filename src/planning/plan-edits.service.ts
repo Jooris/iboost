@@ -34,6 +34,7 @@ import { DayPlansService } from './day-plans.service.js';
 import { InstallerScheduleService } from './installer-schedule.service.js';
 import type { PlanningMove } from './planning.schemas.js';
 import { writeRoute } from './route-writer.js';
+import { restrictionWindows } from './solver/restriction.js';
 import { daysBetween, simulateDay, type DayBreak, type DaySimulation } from './solver/simulate-day.js';
 import type { ItemSize, Quantities, SolverInstaller, SolverJob } from './solver/types.js';
 import { TravelTimes } from './travel/travel-times.js';
@@ -67,7 +68,7 @@ interface OldStop extends Group {
 interface Day {
   installerId: string;
   date: string;
-  plan: { id: string; status: PlanStatus; vanId: string; breaks: DayPlanBreak[] } | null;
+  plan: { id: string; status: PlanStatus; vanId: string; breaks: DayPlanBreak[]; warnings: DayPlanWarning[] } | null;
   before: OldStop[];
   after: Group[];
   /** The stop lands in this day. */
@@ -156,6 +157,10 @@ export class PlanEditsService {
       await this.simulate(tx, days, calendar);
 
       const warnings = this.warnings(days, moving, sourcePlan, edit.byInstaller);
+      // Only the planner may go against a project's planning restriction.
+      if (edit.byInstaller && warnings.some((w) => w.code === 'RESTRICTION')) {
+        throw new WorkflowError('This would do work outside the days or hours its project allows; ask the planner');
+      }
       if (warnings.length > 0 && !edit.force) {
         throw new ConflictException({ statusCode: 409, error: 'Conflict', message: 'The change has warnings; send force to save it anyway', warnings });
       }
@@ -176,7 +181,7 @@ export class PlanEditsService {
       const [plan] = await tx.select().from(dayPlans).where(eq(dayPlans.id, edit.breaks!.planId)).for('update');
       if (!plan) throw new NotFoundException('Day plan not found');
       if (plan.status === 'DONE') throw new WorkflowError('This day plan is done');
-      return { moving: { routeStopId: null, projectId: '', jobIds: [], passed: false }, sourcePlan: { id: plan.id, status: plan.status, vanId: plan.vanId, breaks: plan.breaks } };
+      return { moving: { routeStopId: null, projectId: '', jobIds: [], passed: false }, sourcePlan: { id: plan.id, status: plan.status, vanId: plan.vanId, breaks: plan.breaks, warnings: plan.warnings } };
     }
     if ('routeStopId' in edit.source) {
       const [stop] = await tx.select().from(routeStops).where(eq(routeStops.id, edit.source.routeStopId));
@@ -198,7 +203,7 @@ export class PlanEditsService {
       }
       return {
         moving: { routeStopId: stop.id, projectId: stop.projectId, jobIds: stopJobs.map((j) => j.id), passed: false },
-        sourcePlan: { id: plan.id, status: plan.status, vanId: plan.vanId, breaks: plan.breaks },
+        sourcePlan: { id: plan.id, status: plan.status, vanId: plan.vanId, breaks: plan.breaks, warnings: plan.warnings },
       };
     }
 
@@ -250,7 +255,7 @@ export class PlanEditsService {
       day = {
         installerId: target.installerId,
         date: target.date,
-        plan: plan ? { id: plan.id, status: plan.status, vanId: plan.vanId, breaks: plan.breaks } : null,
+        plan: plan ? { id: plan.id, status: plan.status, vanId: plan.vanId, breaks: plan.breaks, warnings: plan.warnings } : null,
         before,
         after: [...before],
         receives: false,
@@ -307,7 +312,14 @@ export class PlanEditsService {
     const jobIds = live.flatMap((d) => d.after.flatMap((g) => g.jobIds));
     const [jobRows, lines, vanRows, warehouseRows, warehouseStopMinutes] = await Promise.all([
       tx
-        .select({ id: jobs.id, projectId: jobs.projectId, deadline: jobs.deadline, estimatedMinutes: jobs.estimatedMinutes, location: projects.location })
+        .select({
+          id: jobs.id,
+          projectId: jobs.projectId,
+          deadline: jobs.deadline,
+          estimatedMinutes: jobs.estimatedMinutes,
+          location: projects.location,
+          restriction: projects.planningRestriction,
+        })
         .from(jobs)
         .innerJoin(projects, eq(projects.id, jobs.projectId))
         .where(inArray(jobs.id, jobIds)),
@@ -358,6 +370,7 @@ export class PlanEditsService {
       if (!j.location) throw new WorkflowError('A project in this plan has no location on the map');
       const quantities = (direction: 'OUT' | 'IN'): Quantities =>
         Object.fromEntries(lines.filter((l) => l.jobId === j.id && l.direction === direction).map((l) => [l.itemId, l.quantity]));
+      const restriction = restrictionWindows(j.restriction);
       solverJobs.set(j.id, {
         id: j.id,
         projectId: j.projectId,
@@ -365,6 +378,7 @@ export class PlanEditsService {
         deadline: j.deadline,
         weight: 1,
         serviceSeconds: j.estimatedMinutes * 60,
+        ...(restriction && { restriction }),
         out: quantities('OUT'),
         in: quantities('IN'),
       });
@@ -430,8 +444,10 @@ export class PlanEditsService {
    */
   private warnings(days: Day[], moving: Group, sourcePlan: Day['plan'], byInstaller = false): PlanEditWarning[] {
     const warnings: PlanEditWarning[] = [];
-    for (const day of days.filter((d) => d.receives)) {
+    for (const day of days) {
       for (const w of day.warnings) {
+        // A job outside its project's restriction is always asked about, on any day, unless it was accepted before.
+        if (w.code === 'RESTRICTION' ? !this.newRestriction(day, w.jobId, moving) : !day.receives) continue;
         if (w.code === 'DEADLINE' && !moving.jobIds.includes(w.jobId)) continue;
         warnings.push({ ...w, installerId: day.installerId, date: day.date, dayPlanId: day.plan?.id ?? null });
       }
@@ -441,6 +457,12 @@ export class PlanEditsService {
       warnings.push({ code: 'PUBLISHED_PLAN', plans: published.map((d) => ({ installerId: d.installerId, date: d.date, dayPlanId: d.plan?.id ?? null })) });
     }
     return warnings;
+  }
+
+  /** A job that comes outside its project's restriction by this change: it moves, or it wasn't outside before. */
+  private newRestriction(day: Day, jobId: string, moving: Group): boolean {
+    if (moving.jobIds.includes(jobId)) return true;
+    return !day.plan?.warnings.some((w) => w.code === 'RESTRICTION' && w.jobId === jobId);
   }
 
   /**
@@ -462,7 +484,7 @@ export class PlanEditsService {
       if (day.plan || day.after.length === 0) continue;
       const status = this.statusAfter(day, sourcePlan);
       const [plan] = await tx.insert(dayPlans).values({ installerId: day.installerId, vanId: day.vanId, date: day.date, status }).returning();
-      day.plan = { id: plan.id, status, vanId: plan.vanId, breaks: [] };
+      day.plan = { id: plan.id, status, vanId: plan.vanId, breaks: [], warnings: [] };
     }
 
     // Which existing stop each new job stop keeps (by its first job), so stops keep their ids.

@@ -65,6 +65,8 @@ const jobColumns = {
     country: projects.country,
   },
   location: projects.location,
+  /** When the project allows work to be done (null: any time). */
+  planningRestriction: projects.planningRestriction,
   createdAt: jobs.createdAt,
 };
 

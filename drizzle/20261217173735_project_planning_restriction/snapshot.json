@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "215ec5a2-aad0-4212-897e-5c487dbb004b",
+  "prevIds": [
+    "3732ac7b-4c79-49d4-b6f4-c0e1b1ff0e4b"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "projects",
+        "planning_restriction"
+      ],
+      "writes": [
+        "s|col|public.projects.planning_restriction",
+        "n|col|public.projects.planning_restriction",
+        "e|col|public.projects.planning_restriction"
+      ],
+      "reads": [
+        "n|tbl|public.projects",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "projects",
+        "name": "planning_restriction",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
