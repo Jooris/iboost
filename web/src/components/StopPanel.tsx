@@ -7,6 +7,7 @@ import { today } from '../dates';
 import { formatAddress } from '../format';
 import { useI18n } from '../i18n/i18n-context';
 import type { MessageKey } from '../i18n/messages';
+import { RestrictionNote } from './PlanningRestriction';
 import { JobLink, ProjectLink } from './DetailLink';
 import { MapView } from './MapView';
 import { firstOpenPosition, jobStops, minuteOfDay, stopLocked } from './plan';
@@ -79,6 +80,14 @@ export function StopPanel({ plan, stop, onClose, edits }: { plan: DayPlan; stop:
             </dd>
           </>
         )}
+        {stop.project?.planningRestriction?.length ? (
+          <>
+            <dt>{t('restriction.title')}</dt>
+            <dd>
+              <RestrictionNote rules={stop.project.planningRestriction} pill />
+            </dd>
+          </>
+        ) : null}
         {stop.project?.accessNotes && (
           <>
             <dt>{t('plan.stop.access')}</dt>

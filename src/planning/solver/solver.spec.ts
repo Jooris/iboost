@@ -171,4 +171,21 @@ describe('solve', () => {
     expect(of('ann')).toEqual(['near-a', 'near-b']);
     expect(of('bob')).toEqual(['far-a', 'far-b']);
   });
+
+  it('keeps to the planning restriction of each job', () => {
+    const result = run({
+      jobs: [
+        job('tuesday', 1, { restriction: [{ weekdays: [2], start: 0, end: 24 * H }] }),
+        job('afternoon', 2, { restriction: [{ weekdays: [1, 2, 3, 4, 5], start: 12 * H, end: 24 * H }] }),
+        job('sunday', 3, { restriction: [{ weekdays: [7], start: 0, end: 24 * H }] }),
+      ],
+    });
+    const stopOf = (id: string) => {
+      const route = result.routes.find((r) => r.jobIds.includes(id))!;
+      return { date: route.date, stop: route.stops.find((s) => s.jobIds.includes(id))! };
+    };
+    expect(stopOf('tuesday').date).toBe('2026-12-08');
+    expect(stopOf('afternoon').stop.arrival).toBeGreaterThanOrEqual(12 * H);
+    expect(result.unplanned).toEqual([{ jobId: 'sunday', reason: 'RESTRICTION' }]);
+  });
 });

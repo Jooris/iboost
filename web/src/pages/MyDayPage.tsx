@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router';
 import { api } from '../api/client';
 import { useConfig } from '../api/config';
 import type { DayPlan, DayPlanChangeNotice, DaySuggestion, PlanEditResult, PlanEditWarning, PlanStop } from '../api/types';
+import { RestrictionNote } from '../components/PlanningRestriction';
 import { DatePicker } from '../components/DatePicker';
 import { loadLine } from '../components/plan';
 import { changeLine, hasUnseenChanges, KEEP_FRESH, useUnseenPlans } from '../components/plan-changes';
@@ -246,6 +247,7 @@ function PullDialog({ plan, onClose }: { plan: DayPlan; onClose: () => void }) {
                     <span className="pill">{label(config.row('urgencies', s.jobs[0].urgencyId)?.label)}</span>
                     <span className="pill">⏱ {t('jobs.minutes', { n: s.estimatedMinutes })}</span>
                     {s.jobs.some((j) => j.returnedFromDate) && <span className="pill pill-returned">↩ {t('plan.returned')}</span>}
+                    <RestrictionNote rules={s.planningRestriction} pill />
                   </span>
                 </div>
                 <Button

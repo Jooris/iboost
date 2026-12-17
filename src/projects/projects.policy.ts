@@ -12,4 +12,9 @@ export class ProjectsPolicy {
   request(user: Actor | null): boolean {
     return user?.role === 'IMMO_AGENT' || user?.role === 'IMMO_ADMIN' || user?.role === 'ADMIN';
   }
+
+  /** When work may be done at a project: the requester (immo users, for their own company) or the office. */
+  restrictPlanning(user: Actor | null): boolean {
+    return this.request(user) || user?.role === 'PLANNER';
+  }
 }

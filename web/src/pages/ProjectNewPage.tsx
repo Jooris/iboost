@@ -3,10 +3,12 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api } from '../api/client';
 import { useConfig } from '../api/config';
-import type { Address, LatLng, ListName, Project } from '../api/types';
+import type { Address, LatLng, ListName, PlanningRestrictionRule, Project } from '../api/types';
 import { emptyAddress } from '../components/address';
 import { AddressFields } from '../components/AddressFields';
 import { MapView } from '../components/MapView';
+import { restrictionValid, useDescribeRestriction } from '../components/planning-restriction';
+import { RestrictionEditor } from '../components/PlanningRestriction';
 import { Button, Card, ErrorMessage, Field } from '../components/ui';
 import { formatAddress } from '../format';
 import { useI18n } from '../i18n/i18n-context';
@@ -29,6 +31,8 @@ export function ProjectNewPage() {
   const [address, setAddress] = useState<Address>(emptyAddress);
   const [form, setForm] = useState<Form>({ reference: '', purposeId: '', realEstateTypeId: '', urgencyId: '', accessNotes: '' });
   const [location, setLocation] = useState<LatLng | null>(null);
+  const [restriction, setRestriction] = useState<PlanningRestrictionRule[]>([]);
+  const describe = useDescribeRestriction();
   const set = (key: keyof Form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   const create = useMutation({
@@ -41,6 +45,7 @@ export function ProjectNewPage() {
         ...(form.urgencyId && { urgencyId: form.urgencyId }),
         accessNotes: form.accessNotes || null,
         location,
+        planningRestriction: restriction.length ? restriction : null,
       }),
     onSuccess: (project) => {
       queryClient.invalidateQueries({ queryKey: ['projects'] });
@@ -52,7 +57,7 @@ export function ProjectNewPage() {
   // Each step is its own form, so the browser checks the required fields of that step before moving on.
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!e.currentTarget.reportValidity()) return;
+    if (!e.currentTarget.reportValidity() || !restrictionValid(restriction)) return;
     if (last) create.mutate();
     else setStep(step + 1);
   };
@@ -146,6 +151,11 @@ export function ProjectNewPage() {
                   <textarea rows={3} value={form.accessNotes} onChange={set('accessNotes')} />
                 </Field>
               </div>
+              <fieldset className="form-grid-full checkbox-group">
+                <legend className="field-label">{t('restriction.title')}</legend>
+                <p className="field-hint">{t('restriction.intro')}</p>
+                <RestrictionEditor value={restriction} onChange={setRestriction} />
+              </fieldset>
             </div>
           </Card>
         )}
@@ -170,6 +180,8 @@ export function ProjectNewPage() {
                     <dd>{form.reference || '—'}</dd>
                     <dt>{t('projects.accessNotes')}</dt>
                     <dd>{form.accessNotes || '—'}</dd>
+                    <dt>{t('restriction.title')}</dt>
+                    <dd>{describe(restriction) ?? t('restriction.any')}</dd>
                   </dl>
                 </SummaryBox>
               </div>

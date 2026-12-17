@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import type { Actor } from '../auth/actor.js';
@@ -10,7 +10,9 @@ import {
   listProjectsSchema,
   removalSchema,
   serviceRequestSchema,
+  setPlanningRestrictionSchema,
   updateProjectSchema,
+  type SetPlanningRestriction,
   type AddAdvertisement,
   type CreateProject,
   type ListProjects,
@@ -50,6 +52,20 @@ export class ProjectsController {
     @Body({ schema: updateProjectSchema }) body: UpdateProject,
   ) {
     return this.projects.update(actor, id, body);
+  }
+
+  /**
+   * When work at the project may be done (days and hours), for every job of it. The planning
+   * keeps to it; only the planner can plan outside it, after a warning.
+   */
+  @Put('projects/:id/planning-restriction')
+  @Can(ProjectsPolicy, 'restrictPlanning')
+  setPlanningRestriction(
+    @CurrentUser() actor: Actor,
+    @Param('id', { schema: uuidSchema }) id: string,
+    @Body({ schema: setPlanningRestrictionSchema }) body: SetPlanningRestriction,
+  ) {
+    return this.projects.setPlanningRestriction(actor, id, body.planningRestriction);
   }
 
   /** The sale or rental is signed. */

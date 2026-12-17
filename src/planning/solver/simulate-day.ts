@@ -1,3 +1,4 @@
+import { earliestStart } from './restriction.js';
 import type { ItemSize, PlannedRoute, PlannedStop, Quantities, SolverInput, SolverInstaller, SolverJob } from './types.js';
 
 export interface DaySimulation {
@@ -13,7 +14,9 @@ export type DayIssue =
   /** Back home after the end of the working window. */
   | { code: 'DAY_TOO_LONG'; minutesLate: number }
   /** At its fullest, the van holds this much more than it can carry. */
-  | { code: 'VAN_OVER_CAPACITY'; excessLiters: number; excessKg: number };
+  | { code: 'VAN_OVER_CAPACITY'; excessLiters: number; excessKg: number }
+  /** The job is done outside its project's planning restriction (wrong day, or not in its hours). */
+  | { code: 'RESTRICTION'; jobId: string };
 
 export interface SimulateOptions {
   /**
@@ -111,6 +114,7 @@ export function simulateDay(
   let late = 0;
   let excessLiters = 0;
   let excessKg = 0;
+  const restricted: string[] = [];
   const stops: PlannedStop[] = [stop('START', at, t, t, 0, 0)];
 
   const driveTo = (point: number) => {
@@ -128,9 +132,22 @@ export function simulateDay(
     excessLiters = Math.max(excessLiters, volume - installer.capacityLiters);
     excessKg = Math.max(excessKg, weight - installer.maxPayloadKg);
   };
-  /** Drives to the job and works there: a new stop, or the previous one at the same project. */
-  const work = (job: SolverJob) => {
+  /**
+   * Drives to the job and works there: a new stop, or the previous one at the same project. With
+   * a planning restriction it waits for the job's window to open; false when no window is left
+   * (lenient mode: it works at once and notes the restriction).
+   */
+  const work = (job: SolverJob): boolean => {
     const { d, m } = driveTo(job.point);
+    if (job.restriction) {
+      const start = earliestStart(job.restriction, date, t, job.serviceSeconds);
+      if (start === null) {
+        if (!lenient) return false;
+        restricted.push(job.id);
+      } else {
+        t = start;
+      }
+    }
     const previous = stops.at(-1)!;
     if (previous.type === 'JOB' && previous.projectId === job.projectId && d === 0) {
       t += job.serviceSeconds;
@@ -143,6 +160,7 @@ export function simulateDay(
     }
     inv = afterJob(inv, job);
     late += lateCost(job, date, costs.lateDaySeconds);
+    return true;
   };
 
   /** The breaks planned before job k: a BREAK stop where the van is now. */
@@ -212,7 +230,7 @@ export function simulateDay(
       stops.push({ ...stop('WAREHOUSE', at, arrival, t, d, m), warehouseId: warehouse.id, loads });
     }
 
-    work(job);
+    if (!work(job)) return null;
     if (t > window.end && !lenient) return null;
   }
 
@@ -226,6 +244,7 @@ export function simulateDay(
   if (excessLiters > EPSILON || excessKg > EPSILON) {
     issues.push({ code: 'VAN_OVER_CAPACITY', excessLiters: round1(Math.max(0, excessLiters)), excessKg: round1(Math.max(0, excessKg)) });
   }
+  for (const jobId of restricted) issues.push({ code: 'RESTRICTION', jobId });
   return {
     route: { installerId: installer.id, date, jobIds: [...jobIds], stops, driveSeconds, distanceMeters, endInventory: inv },
     cost: driveSeconds + late,
